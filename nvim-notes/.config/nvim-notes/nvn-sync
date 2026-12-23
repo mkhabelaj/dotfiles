@@ -6,9 +6,11 @@
                     is synced, so the widget hides.
   nvn-sync files    full list of unsynced files, for a terminal
   nvn-sync sync     commit local changes, pull --rebase, push (both vaults)
-  nvn-sync auto     the same, unattended (systemd timer): a pull that doesn't
-                    rebase cleanly is aborted and flagged in `status` instead
-                    of leaving the vault mid-rebase
+  nvn-sync auto     the same, unattended (systemd timer, quitting nvn): a pull
+                    that doesn't rebase cleanly is aborted and flagged in
+                    `status` instead of leaving the vault mid-rebase. A desktop
+                    notification says so, and also when a vault has failed to
+                    sync for FAIL_NOTIFY_AFTER (offline, push rejected, ...)
 
 On niri, `files` and `sync` are in the which-key Notes menu (Mod+Space n).
 """
@@ -16,6 +18,7 @@ On niri, `files` and `sync` are in the which-key Notes menu (Mod+Space n).
 import fcntl
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -32,6 +35,7 @@ FETCH_EVERY = 300  # seconds between background fetches
 MAX_FILES = 12  # files listed per vault in the tooltip
 STATE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "nvn-sync"
 ICON = ""
+FAIL_NOTIFY_AFTER = 3600  # seconds of failed auto-syncs before notifying
 
 
 def git(repo, *args, remote=False, capture=True, timeout=None):
@@ -89,6 +93,26 @@ def mid_operation(repo):
     capture conflict markers."""
     git_dir = repo / ".git"
     return any((git_dir / p).exists() for p in ("rebase-merge", "rebase-apply", "MERGE_HEAD"))
+
+
+def notify(summary, body):
+    """Best effort: no notification daemon (WSL, a TTY) just means none."""
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-a", "nvn-sync", "-u", "critical", summary, body], capture_output=True)
+
+
+def track_failure(repo, ok):
+    """Notify once per streak when auto-syncs of `repo` keep failing."""
+    failing, notified = STATE / f"{repo.name}.failing", STATE / f"{repo.name}.notified"
+    if ok:
+        failing.unlink(missing_ok=True)
+        notified.unlink(missing_ok=True)
+        return
+    if not failing.exists():
+        failing.touch()
+    elif not notified.exists() and time.time() - failing.stat().st_mtime >= FAIL_NOTIFY_AFTER:
+        notified.touch()
+        notify(f"Notes: {repo.name} isn't syncing", "Auto-sync has failed for over an hour.\nSee: journalctl --user -u nvn-sync")
 
 
 def has_upstream(repo):
@@ -223,6 +247,10 @@ def sync_vault(repo, auto=False):
                 STATE.mkdir(parents=True, exist_ok=True)
                 conflict_stamp(repo).touch()
                 print("pull conflicts with local commits; aborted and flagged in status")
+                notify(
+                    f"Notes: {repo.name} has a sync conflict",
+                    f"Auto-sync is paused for it. Run `git pull --rebase` in ~/{repo.name}, fix, then sync.",
+                )
             else:
                 print(f"pull failed; resolve it in {repo} (git status), then run sync again")
             return False
@@ -235,20 +263,20 @@ def sync_vault(repo, auto=False):
 
 
 def cmd_sync(auto=False):
-    # One sync at a time: the timer and a manual click can overlap.
+    # One sync at a time; a later one waits rather than skipping, so changes
+    # saved after the running sync's commit still go out.
     STATE.mkdir(parents=True, exist_ok=True)
     lock = open(STATE / "sync.lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if auto else 0))
-    except BlockingIOError:
-        print("another sync is running; skipping")
-        return 0
+    fcntl.flock(lock, fcntl.LOCK_EX)
     ok = True
     for repo in active_vaults():
         if auto and conflict_stamp(repo).exists():
             print(f"── {repo.name} ──\nskipped: unresolved conflict (see status)\n")
             continue
-        ok = sync_vault(repo, auto) and ok
+        synced = sync_vault(repo, auto)
+        if auto:
+            track_failure(repo, synced)
+        ok = synced and ok
         print()
     for stamp in STATE.glob("*.fetched"):  # re-check the remote on the next poll
         stamp.unlink(missing_ok=True)

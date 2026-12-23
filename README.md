@@ -120,12 +120,15 @@ in a floating Ghostty; full sessions open as a normal tiled window.
 | `s` / `u` | `nvn-sync sync` (commit, `pull --rebase`, push, both vaults) / `nvn-sync files` | floating |
 
 **Auto-sync:** a systemd user timer runs `nvn-sync auto` a minute after login
-and every 10 minutes after that: commit, `pull --rebase`, push, through gh's
-token over HTTPS, so a passphrase-protected SSH key doesn't block it. If
-GitHub has a conflicting edit, the pull is aborted, your work stays
-committed locally, and the status widget shows `!` until you resolve it
-(`git pull --rebase` in the vault, fix, then `nvn-sync sync`). Enable it
-once per machine after stowing:
+and every 10 minutes after that, and quitting nvn runs it too when a vault
+note was saved: commit, `pull --rebase`, push, through gh's token over HTTPS,
+so a passphrase-protected SSH key doesn't block it. If GitHub has a
+conflicting edit, the pull is aborted, your work stays committed locally,
+auto-sync pauses for that vault, and a desktop notification says so; resolve
+it with `git pull --rebase` in the vault, fix, then `nvn-sync sync`. A vault
+that keeps failing for an hour (offline, push rejected) also notifies. Enable
+the timer once per machine after stowing (it sets its own PATH, so it works
+without the niri profile, e.g. on WSL with systemd enabled):
 
 ```bash
 systemctl --user enable --now nvn-sync.timer
