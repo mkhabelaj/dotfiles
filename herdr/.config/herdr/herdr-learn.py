@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Searchable, annotated Herdr keybinding menu (which-key: Mod+Space n h).
+"""Searchable, annotated Herdr keybinding menu (which-key: Mod+Space h).
 
 The actions and their default keys come from `herdr --default-config`, your
 config.toml overrides them, and herdr-learn.toml (next to this script) only adds

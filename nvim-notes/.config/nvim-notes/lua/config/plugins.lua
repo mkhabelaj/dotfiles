@@ -305,6 +305,46 @@ local function search_headers()
 	Snacks.picker.grep({ search = "^#+\\s", live = false, dirs = { vault_root() } })
 end
 
+-- :Notes <action> runs the same functions as the dashboard/<leader> keys, so
+-- launchers outside nvim (the niri which-key Notes menu, via `nvn-run`) can
+-- open nvn straight into them. Deferred for the same reason as :InboxNew.
+local note_actions = {
+	new = new_note,
+	template = new_note_from_template,
+	inbox = new_inbox_note,
+	triage = browse_inbox,
+	todos = open_todos,
+	find = function()
+		vim.cmd("Obsidian quick_switch")
+	end,
+	search = function()
+		vim.cmd("Obsidian search")
+	end,
+	tags = function()
+		vim.cmd("Obsidian tags")
+	end,
+	yesterday = function()
+		vim.cmd("Obsidian yesterday")
+	end,
+	tomorrow = function()
+		vim.cmd("Obsidian tomorrow")
+	end,
+}
+vim.api.nvim_create_user_command("Notes", function(opts)
+	local action = note_actions[opts.args]
+	if not action then
+		vim.notify("Notes: unknown action " .. opts.args, vim.log.levels.ERROR)
+		return
+	end
+	vim.schedule(action)
+end, {
+	nargs = 1,
+	complete = function()
+		return vim.tbl_keys(note_actions)
+	end,
+	desc = "Run a notes action (new, inbox, find, search, todos, ...)",
+})
+
 require("snacks").setup({
 	picker = { enabled = true },
 	notifier = { enabled = true, timeout = 3000 },

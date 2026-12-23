@@ -1,0 +1,9 @@
+#!/bin/bash
+# Open nvim-notes, optionally straight into a :Notes action
+# (new, template, inbox, triage, todos, find, search, tags, yesterday, tomorrow).
+#   nvn-run          the notes dashboard
+#   nvn-run search   full-text search across the vault
+#
+# NVIM_APPNAME is set here, not by the caller, so menu launchers (which-key)
+# don't need to pass any environment through the terminal.
+exec env NVIM_APPNAME=nvim-notes nvim ${1:+"+Notes $1"}

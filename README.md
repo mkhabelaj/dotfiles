@@ -105,17 +105,26 @@ topic folders) + a `daily/` log + `templates/`, with its own README
 documenting the philosophy in full. `<leader>nw` switches which vault is
 active; a vault not cloned on a given machine is just skipped, no error.
 
-**From the which-key Notes menu (niri, `Mod+Space n`):**
+**From the which-key Notes menu (niri, `Mod+Space n`):** quick captures open
+in a floating Ghostty; full sessions open as a normal tiled window.
 
-- `t` runs `nvn-today`: `nvn` straight onto today's daily note
-  (`:Obsidian today`), or focuses that window if it's already open.
-- `i` runs `nvn-inbox`: a fresh `nvn` window at the inbox title prompt
-  (`:InboxNew`, same as `<leader>ni`), so each press starts a new capture.
-- `s` / `f` run `nvn-sync sync` (commit, `pull --rebase`, push, both vaults) /
-  `nvn-sync files` (everything unsynced) in a floating Ghostty.
+| Key | Does | Window |
+|---|---|---|
+| `i` | Inbox capture (`nvn-inbox` → `:InboxNew`, same as `<leader>ni`); a fresh window each press | floating |
+| `t` | Today's daily note (`nvn-today`); focuses it if already open | floating |
+| `[` / `]` | Yesterday's / tomorrow's daily note | floating |
+| `o` | Notes dashboard (`nvn`) | tiled |
+| `n` / `N` | New note / new note from template | tiled |
+| `f` · `/` · `g` | Find note · full-text search · search by tag | tiled |
+| `d` · `b` | Open todos · triage the inbox | tiled |
+| `s` / `u` | `nvn-sync sync` (commit, `pull --rebase`, push, both vaults) / `nvn-sync files` | floating |
 
-The scripts set `NVIM_APPNAME` themselves, so launchers don't need to pass any
-environment. Bare `nvn` in a terminal still opens the dashboard.
+Under the hood, `nvn-run [action]` opens nvn straight into `:Notes <action>`
+(`new`, `template`, `inbox`, `triage`, `todos`, `find`, `search`, `tags`,
+`yesterday`, `tomorrow`), the same functions as the dashboard and `<leader>n*`
+keys. Use it from any launcher or terminal. The scripts set `NVIM_APPNAME`
+themselves, so launchers don't need to pass any environment. Bare `nvn` in a
+terminal still opens the dashboard.
 
 `nvn-sync status` prints one line of Waybar-style JSON (` ●N ↑N ↓N`: unsaved
 files / commits to push / commits to pull, nothing when synced) for a status-bar
@@ -176,7 +185,8 @@ needs one re-login) and `~/.local/bin/niri-focus-or-launch`.
 | `Mod+O` · `Mod+/` · `Mod+?` · `Mod+Shift+Space` | overview · app search · cheat sheet · all shortcuts (NiriMod) |
 
 **which-key (`Mod+Space`)**: apps at the top level, then `w` windows, `s`
-workspaces, `l` layout, `O` monitors, `p` screenshots, `n` notes, `z` system.
+workspaces, `l` layout, `O` monitors, `p` screenshots, `n` notes (see
+Notes above), `h` herdr cheat sheet, `z` system.
 `↻` items keep the menu open (e.g. `w l l l`). Menus are plain YAML in
 `niri/.config/wlr-which-key/`; commands run through `sh`.
 
@@ -185,7 +195,7 @@ config.
 
 ## Herdr learn menu (`herdr`)
 
-`herdr/.config/herdr/herdr-learn.py` (which-key `Mod+Space n h`) is a searchable list of every herdr key with a
+`herdr/.config/herdr/herdr-learn.py` (which-key `Mod+Space h`) is a searchable list of every herdr key with a
 one-line description, so you can find a key by what it does ("sidebar",
 "rename", "side by side") instead of by name. It also lists the custom
 `CTRL+H/J/K/L` pane-nav keys and shows the tmux equivalent where there is one.

@@ -335,24 +335,57 @@ menu:
     desc: All shortcuts (NiriMod)
     cmd: nirimod --page bindings
 
+  # Notes (nvim-notes). Quick captures float (org.nvn*); full sessions tile
+  # (org.nvn-main). nvn-run opens nvn straight into a :Notes action.
   - key: "n"
     desc: Notes…
     submenu:
+      - key: "i"
+        desc: Inbox capture
+        cmd: ghostty --class=org.nvn-inbox -e ~/.config/nvim-notes/nvn-inbox
       - key: "t"
         desc: Today's note
         cmd: niri-focus-or-launch org.nvn ghostty --class=org.nvn -e ~/.config/nvim-notes/nvn-today
-      - key: "i"
-        desc: New inbox note
-        cmd: ghostty --class=org.nvn-inbox -e ~/.config/nvim-notes/nvn-inbox
+      - key: "bracketleft"
+        desc: Yesterday's note
+        cmd: ghostty --class=org.nvn -e ~/.config/nvim-notes/nvn-run yesterday
+      - key: "bracketright"
+        desc: Tomorrow's note
+        cmd: ghostty --class=org.nvn -e ~/.config/nvim-notes/nvn-run tomorrow
+      - key: "o"
+        desc: Open notes (dashboard)
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run
+      - key: "n"
+        desc: New note
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run new
+      - key: "N"
+        desc: New note from template
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run template
+      - key: "f"
+        desc: Find note
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run find
+      - key: "slash"
+        desc: Search notes (full text)
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run search
+      - key: "g"
+        desc: Search by tag
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run tags
+      - key: "d"
+        desc: Open todos
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run todos
+      - key: "b"
+        desc: Triage inbox
+        cmd: ghostty --class=org.nvn-main -e ~/.config/nvim-notes/nvn-run triage
       - key: "s"
         desc: Sync vaults
         cmd: ghostty --class=org.nvn-sync -e sh -c '~/.config/nvim-notes/nvn-sync sync; read -p "Done. Enter to close"'
-      - key: "f"
+      - key: "u"
         desc: Unsynced files
         cmd: ghostty --class=org.nvn-sync -e sh -c '~/.config/nvim-notes/nvn-sync files; read -p "Enter to close"'
-      - key: "h"
-        desc: Herdr cheat sheet
-        cmd: ~/.config/herdr/herdr-learn.py
+
+  - key: "h"
+    desc: Herdr cheat sheet
+    cmd: ~/.config/herdr/herdr-learn.py
 
   - key: "z"
     desc: System…
