@@ -8,6 +8,12 @@
         QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
         XDG_CURRENT_DESKTOP "niri"
         XDG_SESSION_TYPE "wayland"
+        // Per-shell mise state that can leak in from the login shell; with it,
+        // mise shims strip /usr/bin from PATH and which-key can't find sh.
+        __MISE_DIFF null
+        __MISE_SESSION null
+        __MISE_ORIG_PATH null
+        MISE_SHELL null
 }
 
     cursor {
