@@ -27,6 +27,12 @@ menu:
   - key: "m"
     desc: Turn monitors off
     cmd: niri msg action power-off-monitors
+  - key: "a"
+    desc: Stay awake (caffeine) on/off
+    cmd: noctalia msg caffeine-toggle
+  - key: "d"
+    desc: Download mode (stay awake + monitors off)
+    cmd: noctalia msg caffeine-enable && niri msg action power-off-monitors
   - key: "p"
     desc: Power…
     submenu:
