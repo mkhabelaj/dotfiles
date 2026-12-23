@@ -1,0 +1,41 @@
+# System menu (Mod+Z, or Mod+Space then z): run as `wlr-which-key system`
+font: MesloLGS Nerd Font 12
+background: "#1e1e2ed0"
+color: "#cdd6f4"
+border: "#f38ba8"
+separator: " ➜ "
+border_width: 2
+corner_r: 10
+anchor: center
+
+menu:
+  - key: "l"
+    desc: Lock
+    cmd: noctalia msg session lock
+  - key: "q"
+    desc: Session menu
+    cmd: noctalia msg panel-toggle session
+  - key: "w"
+    desc: Wallpaper
+    cmd: noctalia msg panel-toggle wallpaper
+  - key: "c"
+    desc: Control center
+    cmd: noctalia msg panel-toggle control-center
+  - key: "s"
+    desc: Settings
+    cmd: noctalia msg settings-toggle
+  - key: "m"
+    desc: Turn monitors off
+    cmd: niri msg action power-off-monitors
+  - key: "p"
+    desc: Power…
+    submenu:
+      - key: "s"
+        desc: Sleep
+        cmd: systemctl suspend
+      - key: "r"
+        desc: Reboot
+        cmd: systemctl reboot
+      - key: "o"
+        desc: Power off
+        cmd: systemctl poweroff

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Focus the first niri window whose app-id matches $1; otherwise run the rest
+# of the arguments as a command.
+#   niri-focus-or-launch org.nvn ghostty --class=org.nvn -e ~/.config/nvim-notes/nvn-today
+set -euo pipefail
+
+app_id=$1
+shift
+
+id=$(niri msg -j windows | jq -r --arg app "$app_id" 'first(.[] | select(.app_id == $app) | .id) // empty')
+if [[ -n $id ]]; then
+    exec niri msg action focus-window --id "$id"
+fi
+exec "$@"

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Keep the nvn vaults in sync with GitHub, and surface what isn't.
 
-  nvn-sync status   one-line Waybar-style JSON for the Omarchy bar. Prints
-                    nothing when everything is synced: the bar falls back to
-                    showing the raw output when JSON `text` is empty, so only
-                    truly empty output hides the widget.
+  nvn-sync status   one-line Waybar-style JSON ({text, tooltip, class}) for a
+                    status-bar command widget. Prints nothing when everything
+                    is synced, so the widget hides.
   nvn-sync files    full list of unsynced files, for a terminal
   nvn-sync sync     commit local changes, pull --rebase, push (both vaults)
 
-Wired up as a `command` module in ~/.config/omarchy/shell.json.
+On niri, `files` and `sync` are in the which-key Notes menu (Mod+Space n).
 """
 
 import json

@@ -43,9 +43,11 @@ def metadata() -> int:
     if in_herdr():
         data["h_pane"] = os.environ["HERDR_PANE_ID"]
 
-    out = subprocess.run(["hyprctl", "activewindow ", "-j"], capture_output=True, text=True)
-    dta = json.loads(out.stdout)
-    data["hypr_pid"] = dta["pid"]
+    try:  # niri only; skipped elsewhere (e.g. the Ubuntu work machine)
+        out = subprocess.run(["niri", "msg", "-j", "focused-window"], capture_output=True, text=True, timeout=TIMEOUT)
+        data["window_pid"] = json.loads(out.stdout)["pid"]
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError):
+        pass
 
     json.dump(data, sys.stdout)
     return 0

@@ -2,6 +2,6 @@
 # Start a new inbox note in nvim-notes: prompts for a title, then drops into
 # insert mode in ~/vault/inbox/YYYY-MM-DD_slug.md.
 #
-# NVIM_APPNAME is set here, not by the caller: the Omarchy launch helpers start
-# the terminal through uwsm-app, which drops the caller's environment.
+# NVIM_APPNAME is set here, not by the caller, so menu launchers (which-key)
+# don't need to pass any environment through the terminal.
 exec env NVIM_APPNAME=nvim-notes nvim '+InboxNew'

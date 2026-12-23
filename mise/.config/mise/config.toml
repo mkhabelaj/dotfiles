@@ -1,26 +1,32 @@
 [tools]
-# Tools already provided by the system (pacman/omarchy) are commented out
-# below rather than removed, so it's clear mise intentionally skips them.
-# "cargo:tree-sitter-cli" = "latest" # system package
+# Shared by every machine (CachyOS laptop + Ubuntu work). Machine-specific
+# extras live in ~/.config/mise/conf.d/*.toml, stowed by their own package
+# (e.g. `niri` adds conf.d/niri.toml).
+#
+# Only stow, fish, ghostty and claude come from the OS package manager;
+# claude is listed here commented out so it's clear mise skips it on purpose.
+# claude = "latest" # system package
 "cargo:harper-ls" = "latest"
+fzf = "latest"
 gh = "latest"
 "github:agavra/tuicr" = "latest"
-# "github:ogulcancelik/herdr" = "latest" # system package
+"github:mkhabelaj/hub" = "0.4.1"
+"github:ogulcancelik/herdr" = "latest"
+"github:zsa/zapp" = "latest"
 go = "latest"
 "go:github.com/joshmedeski/sesh/v2" = "latest"
-# gum = "latest" # system package
-# lazygit = "latest" # system package
-# neovim = "latest" # system package
+gum = "latest"
+jq = "latest"
+lazygit = "latest"
+neovim = "latest"
 node = "latest"
 "pipx:black" = "25.1.0"
-# ripgrep = "latest" # system package
+"pipx:visidata" = "latest"
+ripgrep = "latest"
 rust = "latest"
-# tmux = "latest" # system package
-# usage = "latest" # system package
+tmux = "latest"
+tree-sitter = "latest"
+usage = "latest"
 uv = "latest"
 yazi = "latest"
-# zoxide = "latest" # system package
-# jq = "latest" # system package
-"pipx:visidata" = "latest"
-# fzf = "latest" # system package
-"github:mkhabelaj/hub" = "0.4.1"
+zoxide = "latest"

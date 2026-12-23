@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Searchable, annotated Herdr keybinding menu (Learn > Herdr, SUPER+CTRL+K).
+"""Searchable, annotated Herdr keybinding menu (which-key: Mod+Space n h).
 
 The actions and their default keys come from `herdr --default-config`, your
 config.toml overrides them, and herdr-learn.toml (next to this script) only adds
 descriptions, groups and tmux hints. Needs python >= 3.11 (tomllib).
 
-  herdr-learn.py           open the picker (omarchy-menu-select)
+  herdr-learn.py           open the picker (fzf; opens its own ghostty when
+                           launched without a terminal, e.g. from a menu)
   herdr-learn.py --print   print the rows (icon<TAB>label<TAB>subtext)
   herdr-learn.py --check   list actions missing a description; exit 1 if any
 """
 
-import json
 import os
 import re
 import subprocess
@@ -149,17 +149,6 @@ def check(learn, bindings, custom_commands):
     return 1 if (missing or missing_custom) else 0
 
 
-def focused_monitor_height():
-    try:
-        monitors = json.loads(
-            subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, check=True).stdout
-        )
-        height = next(m["height"] for m in monitors if m.get("focused"))
-        return height if height > 0 else 900
-    except (OSError, subprocess.CalledProcessError, ValueError, StopIteration, KeyError):
-        return 900
-
-
 def main():
     args = sys.argv[1:]
     if any(arg not in ("--print", "-p", "--check") for arg in args):
@@ -179,8 +168,12 @@ def main():
         print("\n".join(rows))
         return
 
+    if not sys.stdin.isatty():
+        # launched from a menu/keybind: re-run inside a floating terminal
+        os.execvp("ghostty", ["ghostty", "--class=org.herdr-learn", "-e", os.path.abspath(__file__)])
+
     subprocess.run(
-        ["omarchy-menu-select", "Herdr", "--", "--width", "800", "--height", str(focused_monitor_height() * 40 // 100)],
+        ["fzf", "--prompt=Herdr › ", "--layout=reverse", "--no-sort"],
         input="\n".join(rows) + "\n",
         text=True,
         encoding="utf-8",

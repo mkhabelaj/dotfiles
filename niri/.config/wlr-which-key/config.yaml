@@ -1,0 +1,359 @@
+# Main menu (Mod+Space). Apps sit at the top level with the same letters as the
+# Mod+Ctrl+Alt+Shift app binds; navigation lives in the submenus (w, s, l, O).
+# o = overview, same letter as Mod+O.
+# Lowercase h/j/k/l = focus, uppercase H/J/K/L = move. "↻" = menu stays open.
+font: MesloLGS Nerd Font 12
+background: "#1e1e2ed0"
+color: "#cdd6f4"
+border: "#89b4fa"
+separator: " ➜ "
+border_width: 2
+corner_r: 10
+anchor: center
+rows_per_column: 10
+
+menu:
+  # ── Apps ──
+  - key: "a"
+    desc: Claude
+    cmd: claude-desktop
+  - key: "b"
+    desc: Browser
+    cmd: zen-browser
+  - key: "e"
+    desc: Gmail
+    cmd: chromium --app=https://mail.google.com
+  - key: "m"
+    desc: Apple Music
+    cmd: chromium --app=https://music.apple.com
+  - key: "c"
+    desc: Calendar
+    cmd: chromium --app=https://calendar.google.com/calendar/u/2
+  - key: "i"
+    desc: iCloud
+    cmd: chromium --app=https://www.icloud.com/
+  - key: "t"
+    desc: Terminal
+    cmd: ghostty
+  - key: "f"
+    desc: Files
+    cmd: nautilus
+  - key: "d"
+    desc: Dictation
+    cmd: voxtype record toggle
+
+  # ── Navigation ──
+  - key: "w"
+    desc: Windows…
+    submenu:
+      - key: "h"
+        desc: ↻ Focus left
+        cmd: niri msg action focus-column-left
+        keep_open: true
+      - key: "l"
+        desc: ↻ Focus right
+        cmd: niri msg action focus-column-right
+        keep_open: true
+      - key: "k"
+        desc: ↻ Focus up
+        cmd: niri msg action focus-window-up
+        keep_open: true
+      - key: "j"
+        desc: ↻ Focus down
+        cmd: niri msg action focus-window-down
+        keep_open: true
+      - key: "H"
+        desc: ↻ Move left
+        cmd: niri msg action move-column-left
+        keep_open: true
+      - key: "L"
+        desc: ↻ Move right
+        cmd: niri msg action move-column-right
+        keep_open: true
+      - key: "K"
+        desc: ↻ Move up
+        cmd: niri msg action move-window-up
+        keep_open: true
+      - key: "J"
+        desc: ↻ Move down
+        cmd: niri msg action move-window-down
+        keep_open: true
+      - key: "f"
+        desc: Maximize column
+        cmd: niri msg action maximize-column
+      - key: "F"
+        desc: Fullscreen
+        cmd: niri msg action fullscreen-window
+      - key: "m"
+        desc: Maximize to edges
+        cmd: niri msg action maximize-window-to-edges
+      - key: "t"
+        desc: Toggle floating
+        cmd: niri msg action toggle-window-floating
+      - key: "v"
+        desc: Floating ⇄ tiling focus
+        cmd: niri msg action switch-focus-between-floating-and-tiling
+      - key: "g"
+        desc: Tabbed column
+        cmd: niri msg action toggle-column-tabbed-display
+      - key: "q"
+        desc: Close window
+        cmd: niri msg action close-window
+      - key: "0"
+        desc: Focus first column
+        cmd: niri msg action focus-column-first
+      - key: "dollar"
+        desc: Focus last column
+        cmd: niri msg action focus-column-last
+      - key: "bracketleft"
+        desc: ↻ Into / out of column left
+        cmd: niri msg action consume-or-expel-window-left
+        keep_open: true
+      - key: "bracketright"
+        desc: ↻ Into / out of column right
+        cmd: niri msg action consume-or-expel-window-right
+        keep_open: true
+
+  - key: "s"
+    desc: Workspaces…
+    submenu:
+      - key: "1"
+        desc: Go to 1
+        cmd: niri msg action focus-workspace 1
+      - key: "2"
+        desc: Go to 2
+        cmd: niri msg action focus-workspace 2
+      - key: "3"
+        desc: Go to 3
+        cmd: niri msg action focus-workspace 3
+      - key: "4"
+        desc: Go to 4
+        cmd: niri msg action focus-workspace 4
+      - key: "5"
+        desc: Go to 5
+        cmd: niri msg action focus-workspace 5
+      - key: "6"
+        desc: Go to 6
+        cmd: niri msg action focus-workspace 6
+      - key: "7"
+        desc: Go to 7
+        cmd: niri msg action focus-workspace 7
+      - key: "8"
+        desc: Go to 8
+        cmd: niri msg action focus-workspace 8
+      - key: "9"
+        desc: Go to 9
+        cmd: niri msg action focus-workspace 9
+      - key: "k"
+        desc: ↻ Workspace up
+        cmd: niri msg action focus-workspace-up
+        keep_open: true
+      - key: "j"
+        desc: ↻ Workspace down
+        cmd: niri msg action focus-workspace-down
+        keep_open: true
+      - key: "K"
+        desc: ↻ Send window up (top = new workspace)
+        cmd: niri msg action move-column-to-workspace-up
+        keep_open: true
+      - key: "J"
+        desc: ↻ Send window down (bottom = new workspace)
+        cmd: niri msg action move-column-to-workspace-down
+        keep_open: true
+      - key: "u"
+        desc: "↻ Reorder: move workspace up"
+        cmd: niri msg action move-workspace-up
+        keep_open: true
+      - key: "d"
+        desc: "↻ Reorder: move workspace down"
+        cmd: niri msg action move-workspace-down
+        keep_open: true
+      - key: "Tab"
+        desc: Previous workspace
+        cmd: niri msg action focus-workspace-previous
+      - key: "o"
+        desc: Overview
+        cmd: niri msg action toggle-overview
+      - key: "m"
+        desc: Send column to…
+        submenu:
+          - key: "1"
+            desc: Workspace 1
+            cmd: niri msg action move-column-to-workspace 1
+          - key: "2"
+            desc: Workspace 2
+            cmd: niri msg action move-column-to-workspace 2
+          - key: "3"
+            desc: Workspace 3
+            cmd: niri msg action move-column-to-workspace 3
+          - key: "4"
+            desc: Workspace 4
+            cmd: niri msg action move-column-to-workspace 4
+          - key: "5"
+            desc: Workspace 5
+            cmd: niri msg action move-column-to-workspace 5
+          - key: "6"
+            desc: Workspace 6
+            cmd: niri msg action move-column-to-workspace 6
+          - key: "7"
+            desc: Workspace 7
+            cmd: niri msg action move-column-to-workspace 7
+          - key: "8"
+            desc: Workspace 8
+            cmd: niri msg action move-column-to-workspace 8
+          - key: "9"
+            desc: Workspace 9
+            cmd: niri msg action move-column-to-workspace 9
+
+  - key: "l"
+    desc: Layout…
+    submenu:
+      - key: "h"
+        desc: ↻ Narrower
+        cmd: niri msg action set-column-width -- -10%
+        keep_open: true
+      - key: "l"
+        desc: ↻ Wider
+        cmd: niri msg action set-column-width +10%
+        keep_open: true
+      - key: "j"
+        desc: ↻ Shorter
+        cmd: niri msg action set-window-height -- -10%
+        keep_open: true
+      - key: "k"
+        desc: ↻ Taller
+        cmd: niri msg action set-window-height +10%
+        keep_open: true
+      - key: "r"
+        desc: ↻ Next width preset
+        cmd: niri msg action switch-preset-column-width
+        keep_open: true
+      - key: "R"
+        desc: ↻ Previous width preset
+        cmd: niri msg action switch-preset-column-width-back
+        keep_open: true
+      - key: "v"
+        desc: ↻ Next height preset
+        cmd: niri msg action switch-preset-window-height
+        keep_open: true
+      - key: "g"
+        desc: Tabbed column
+        cmd: niri msg action toggle-column-tabbed-display
+      - key: "x"
+        desc: Reset height
+        cmd: niri msg action reset-window-height
+      - key: "c"
+        desc: Centre column
+        cmd: niri msg action center-column
+      - key: "C"
+        desc: Centre visible columns
+        cmd: niri msg action center-visible-columns
+      - key: "e"
+        desc: Expand to fill
+        cmd: niri msg action expand-column-to-available-width
+      - key: "comma"
+        desc: Pull window into column
+        cmd: niri msg action consume-window-into-column
+      - key: "period"
+        desc: Push window out of column
+        cmd: niri msg action expel-window-from-column
+
+  - key: "o"
+    desc: Overview (see everything)
+    cmd: niri msg action toggle-overview
+
+  - key: "O"
+    desc: Monitors…
+    submenu:
+      - key: "n"
+        desc: ↻ Other monitor
+        cmd: niri msg action focus-monitor-next
+        keep_open: true
+      - key: "N"
+        desc: ↻ Send window to other monitor
+        cmd: niri msg action move-window-to-monitor-next
+        keep_open: true
+      - key: "w"
+        desc: Send whole workspace to other monitor
+        cmd: niri msg action move-workspace-to-monitor-next
+      - key: "h"
+        desc: ↻ Focus monitor left
+        cmd: niri msg action focus-monitor-left
+        keep_open: true
+      - key: "l"
+        desc: ↻ Focus monitor right
+        cmd: niri msg action focus-monitor-right
+        keep_open: true
+      - key: "k"
+        desc: ↻ Focus monitor up
+        cmd: niri msg action focus-monitor-up
+        keep_open: true
+      - key: "j"
+        desc: ↻ Focus monitor down
+        cmd: niri msg action focus-monitor-down
+        keep_open: true
+      - key: "H"
+        desc: ↻ Send column left
+        cmd: niri msg action move-column-to-monitor-left
+        keep_open: true
+      - key: "L"
+        desc: ↻ Send column right
+        cmd: niri msg action move-column-to-monitor-right
+        keep_open: true
+      - key: "K"
+        desc: ↻ Send column up
+        cmd: niri msg action move-column-to-monitor-up
+        keep_open: true
+      - key: "J"
+        desc: ↻ Send column down
+        cmd: niri msg action move-column-to-monitor-down
+        keep_open: true
+      - key: "p"
+        desc: Turn monitors off
+        cmd: niri msg action power-off-monitors
+
+  - key: "p"
+    desc: Screenshot…
+    submenu:
+      - key: "s"
+        desc: Select area
+        cmd: niri msg action screenshot
+      - key: "f"
+        desc: Full screen
+        cmd: niri msg action screenshot-screen
+      - key: "w"
+        desc: This window
+        cmd: niri msg action screenshot-window
+
+  - key: "slash"
+    desc: Search apps (launcher)
+    cmd: noctalia msg panel-toggle launcher
+  - key: "question"
+    desc: Shortcut cheat sheet
+    cmd: niri msg action show-hotkey-overlay
+  - key: "k"
+    desc: All shortcuts (NiriMod)
+    cmd: nirimod --page bindings
+
+  - key: "n"
+    desc: Notes…
+    submenu:
+      - key: "t"
+        desc: Today's note
+        cmd: niri-focus-or-launch org.nvn ghostty --class=org.nvn -e ~/.config/nvim-notes/nvn-today
+      - key: "i"
+        desc: New inbox note
+        cmd: ghostty --class=org.nvn-inbox -e ~/.config/nvim-notes/nvn-inbox
+      - key: "s"
+        desc: Sync vaults
+        cmd: ghostty --class=org.nvn-sync -e sh -c '~/.config/nvim-notes/nvn-sync sync; read -p "Done. Enter to close"'
+      - key: "f"
+        desc: Unsynced files
+        cmd: ghostty --class=org.nvn-sync -e sh -c '~/.config/nvim-notes/nvn-sync files; read -p "Enter to close"'
+      - key: "h"
+        desc: Herdr cheat sheet
+        cmd: ~/.config/herdr/herdr-learn.py
+
+  - key: "z"
+    desc: System…
+    cmd: wlr-which-key system

@@ -4,24 +4,27 @@ Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/) an
 
 ## Quick Start
 
+Two profiles share this repo: **every machine** (incl. Ubuntu at work) stows
+the shared packages; the **niri laptop** also stows `niri`.
+
 ```bash
-# 1. Install mise
+# 1. OS packages (the only things not installed by mise)
+sudo pacman -S stow fish ghostty fisher             # CachyOS / Arch
+# sudo apt install stow fish                        # Ubuntu (+ ghostty, fisher per their docs)
+
+# 2. Install mise
 curl https://mise.run | sh
 
-# 2. Clone & setup
-git clone https://github.com/jacksonmkhabela/dotfiles.git ~/dotfiles && cd ~/dotfiles
+# 3. Clone
+git clone git@github.com:mkhabelaj/dotfiles.git ~/dotfiles && cd ~/dotfiles
 
-# 3. Stow configs
-# Use `mise` on a work machine (no AI tools), or `mise-omarc` on a personal
-# omarchy machine (merges with the AI tools omarchy installs globally).
-# Stow only one of the two -- they both target ~/.config/mise/config.toml.
-stow nvim nvim-octo nvim-notes tmux herdr ghostty fish mise flo visidata
+# 4. Stow -- move any existing ~/.config/<pkg> aside first (mv x x.pre-stow)
+stow nvim nvim-octo nvim-notes tmux herdr ghostty fish mise hub visidata
+stow niri                  # niri laptop only
 
-# On a personal omarchy machine, also stow hypr and omarchy (see "Hyprland
-# (`hypr`)" and "Herdr learn menu" below).
-
-# 4. Install dev tools
+# 5. Tools + prompt
 mise install
+fisher install pure-fish/pure
 ```
 
 ## Stow Packages
@@ -34,29 +37,29 @@ mise install
 | `tmux` | Tmux |
 | `herdr` | Herdr terminal workspace manager |
 | `ghostty` | Ghostty terminal (GPU, inline images) |
-| `hypr` | Hyprland user overrides (omarchy machines only; `monitors.lua` is gitignored) |
-| `omarchy` | Omarchy menu extension only (omarchy machines only): Learn > Herdr row -> `herdr-learn.py`; Personal > Notes -> today's note in `nvn`, Personal > Inbox -> new inbox note |
-| `fish` | Fish shell |
-| `mise` | mise tool manager (work machines, no AI tools) |
-| `mise-omarc` | mise tool manager (personal omarchy machines, merges omarchy's AI tools) |
-| `flo` | flo workflow TUI |
+| `fish` | Fish shell (needs `fisher` + the `pure` prompt) |
+| `mise` | mise tools shared by every machine |
+| `hub` | hub workflow TUI config (binary installed by mise) |
 | `visidata` | VisiData CSV/TSV TUI (Tokyo Night Storm theme) |
+| `niri` | **niri laptop only**: niri config, wlr-which-key menus, its own mise layer, session PATH, `niri-focus-or-launch` |
 
 ## What mise Installs
 
-Defined in `mise/.config/mise/config.toml` (work) and
-`mise-omarc/.config/mise/config.toml` (personal). Tools already provided by
-the system (pacman/omarchy) -- `neovim`, `tmux`, `herdr`, `lazygit`, `gum`,
-`ripgrep`, `zoxide`, `jq`, `fzf`, `usage`, `tree-sitter-cli` -- are commented
-out in both files rather than removed, so mise doesn't reinstall them.
-`mise-omarc` additionally tracks `claude` and `codex`, which omarchy installs
-globally via its own AI-tool wrappers.
+`mise/.config/mise/config.toml` is shared by every machine. Profile-specific
+tools are layered on top from `~/.config/mise/conf.d/*.toml`, which only exist
+where their package is stowed -- `niri` adds `conf.d/niri.toml`, so Ubuntu never
+sees those tools.
+
+Only `stow`, `fish`, `ghostty` and `claude` come from the OS; the mise config
+lists `claude` commented out as `# system package`. tmux comes from mise as a
+prebuilt binary.
 
 | Category | Tools |
 |----------|-------|
-| **Languages** | node, go, rust |
-| **Dev Tools** | harper-ls |
-| **AI (personal only)** | claude, codex |
+| **Languages** | node, go, rust, uv |
+| **Editor & CLI** | neovim, tmux, tree-sitter, ripgrep, fzf, zoxide, jq, gum, lazygit, yazi, usage |
+| **Dev Tools** | gh, harper-ls, herdr, sesh, tuicr, hub, black, visidata, zapp |
+| **niri layer** | wlr-which-key, codex |
 
 ## PR Review (`nvim-octo`)
 
@@ -102,33 +105,22 @@ topic folders) + a `daily/` log + `templates/`, with its own README
 documenting the philosophy in full. `<leader>nw` switches which vault is
 active; a vault not cloned on a given machine is just skipped, no error.
 
-**From the Omarchy menu:** Personal > Notes runs `nvn-today`, which opens `nvn`
-straight onto today's daily note (`:Obsidian today`), or focuses the window if
-it's already open. Personal > Inbox runs `nvn-inbox`, which opens a new `nvn`
-window at the inbox title prompt (`:InboxNew`, same as `<leader>ni`), always a
-fresh window so each press starts a new capture. The scripts set `NVIM_APPNAME`
-themselves because `uwsm-app`
-(used by Omarchy's launchers) drops the caller's environment, so a
-`NVIM_APPNAME=... omarchy-launch-editor` prefix never reaches nvim. Bare `nvn`
-in a terminal still opens the dashboard.
+**From the which-key Notes menu (niri, `Mod+Space n`):**
 
-**Sync indicator in the Omarchy bar:** `nvn-sync` watches both vaults and shows
-` ●N ↑N ↓N` (unsaved files / commits to push / commits to pull) next to the
-clock, hidden when everything is synced. Hover lists the unsaved files by name
-(remote changes are only counted, plus a few filenames); left-click runs
-`nvn-sync sync` (commit, `pull --rebase`, push, both vaults) in a floating
-terminal; right-click shows the full file list. It is a `command` module in
-`~/.config/omarchy/shell.json` (not stowed, since Omarchy rewrites that file):
+- `t` runs `nvn-today`: `nvn` straight onto today's daily note
+  (`:Obsidian today`), or focuses that window if it's already open.
+- `i` runs `nvn-inbox`: a fresh `nvn` window at the inbox title prompt
+  (`:InboxNew`, same as `<leader>ni`), so each press starts a new capture.
+- `s` / `f` run `nvn-sync sync` (commit, `pull --rebase`, push, both vaults) /
+  `nvn-sync files` (everything unsynced) in a floating Ghostty.
 
-```json
-{ "id": "nvn-sync", "type": "command", "interval": 30,
-  "exec": "~/.config/nvim-notes/nvn-sync status",
-  "onClick": "omarchy-launch-floating-terminal-with-presentation ~/.config/nvim-notes/nvn-sync sync",
-  "onRightClick": "omarchy-launch-floating-terminal-with-presentation ~/.config/nvim-notes/nvn-sync files" }
-```
+The scripts set `NVIM_APPNAME` themselves, so launchers don't need to pass any
+environment. Bare `nvn` in a terminal still opens the dashboard.
 
-It fetches at most every 5 minutes and authenticates HTTPS remotes through
-`gh`'s stored token, since the bar has no terminal to prompt in.
+`nvn-sync status` prints one line of Waybar-style JSON (` ●N ↑N ↓N`: unsaved
+files / commits to push / commits to pull, nothing when synced) for a status-bar
+command widget. It fetches at most every 5 minutes and authenticates HTTPS
+remotes through `gh`'s stored token, since a bar has no terminal to prompt in.
 
 Requires `ripgrep` (for search/completion). First launch clones plugins via
 `vim.pack` (**must be run interactively** — the install confirmation prompt
@@ -163,38 +155,37 @@ from obsidian-ls; a small contextual source adds callout types after `> [!`
 **Other**: `zz`/`zZ` zen mode · `us`/`uw`/`uc` toggle spell/wrap/word-count ·
 floating `:` cmdline (noice).
 
-## Hyprland (`hypr`)
+## niri (`niri`, laptop only)
 
-Omarchy's own defaults live in `/usr/share/omarchy/default/hypr/`; the files
-in `~/.config/hypr` are the user-override layer that loads after them, so
-package updates don't rewrite them. This package tracks that layer:
-`hyprland.lua`, `bindings.lua`, `input.lua`, `looknfeel.lua`, `autostart.lua`,
-`hyprsunset.conf`, `xdph.conf`, `.luarc.json`.
+CachyOS + [niri](https://github.com/YaLTeR/niri) + Noctalia shell. The package
+tracks `~/.config/niri` (edited mostly through NiriMod, whose saves land
+straight in this repo through the stow symlink -- check `git status`),
+`~/.config/wlr-which-key`, `~/.config/mise/conf.d/niri.toml`,
+`~/.config/environment.d/mise.conf` (puts mise shims on the session PATH;
+needs one re-login) and `~/.local/bin/niri-focus-or-launch`.
 
-`monitors.lua` is **gitignored**. Omarchy rewrites it in place
-(`omarchy-hyprland-monitor-scaling` edits the scale values) and its contents
-are specific to this machine's display. The file stays on disk in the package
-directory, but isn't committed.
+**Keymap rule:** `Mod` = go there, `Mod+Shift` = take this window there.
 
-On a fresh omarchy install, `~/.config/hypr` already exists (from the
-installer's skeleton), so move it aside before stowing, then restore or
-recreate `monitors.lua`, since `hyprland.lua` requires it:
+| Keys | Does |
+|---|---|
+| `Mod+H/J/K/L` · `Mod+Shift+H/J/K/L` | focus · move/swap |
+| `Mod+1-9`, `U`/`D`, `Tab` · with `Shift` | go to workspace · send window |
+| `Mod+M` · `Mod+Shift+M` | other monitor · send window there |
+| `Mod+[` / `Mod+]` | push/pull window into the neighbouring column |
+| `Mod+Space` · `Mod+Z` | which-key main menu · system menu |
+| `Mod+O` · `Mod+/` · `Mod+?` · `Mod+Shift+Space` | overview · app search · cheat sheet · all shortcuts (NiriMod) |
 
-```bash
-mv ~/.config/hypr ~/.config/hypr.orig
-stow hypr
-cp ~/.config/hypr.orig/monitors.lua ~/.config/hypr/
-```
+**which-key (`Mod+Space`)**: apps at the top level, then `w` windows, `s`
+workspaces, `l` layout, `O` monitors, `p` screenshots, `n` notes, `z` system.
+`↻` items keep the menu open (e.g. `w l l l`). Menus are plain YAML in
+`niri/.config/wlr-which-key/`; commands run through `sh`.
 
-Omarchy can still edit these files through the symlink (a migration during
-`omarchy-update`, or `omarchy-refresh-hyprland`, which overwrites them with
-the shipped defaults). Run `git status` in this repo after an update to spot
-any change.
+Not tracked: `~/.config/nirimod` (NiriMod's backups/settings) and Noctalia's
+config.
 
-## Herdr learn menu (`herdr` + `omarchy`)
+## Herdr learn menu (`herdr`)
 
-Omarchy's **Learn > Herdr** menu (and `SUPER+CTRL+K`) is replaced by
-`herdr/.config/herdr/herdr-learn.py`: a searchable list of every herdr key with a
+`herdr/.config/herdr/herdr-learn.py` (which-key `Mod+Space n h`) is a searchable list of every herdr key with a
 one-line description, so you can find a key by what it does ("sidebar",
 "rename", "side by side") instead of by name. It also lists the custom
 `CTRL+H/J/K/L` pane-nav keys and shows the tmux equivalent where there is one.
@@ -204,12 +195,9 @@ one-line description, so you can find a key by what it does ("sidebar",
 - Descriptions, groups and tmux hints live in `herdr-learn.toml`. An action with
   no entry is still listed, just without a description. After updating herdr,
   run `herdr-learn.py --check` to see what needs one; `--print` dumps the rows.
-- Needs `python3` >= 3.11 (for `tomllib`).
-- The `omarchy` package tracks **only**
-  `~/.config/omarchy/extensions/omarchy-menu.jsonc`, which points the Learn >
-  Herdr row at this script. The rest of `~/.config/omarchy` (themes, hooks,
-  branding, `shell.toml`) is Omarchy-managed and deliberately not tracked.
-- `SUPER+CTRL+K` is rebound in the `hypr` package's `bindings.lua`.
+- Needs `python3` >= 3.11 (for `tomllib`) and `fzf`. Run from a terminal it
+  shows fzf in place; launched without one (a menu) it opens its own floating
+  Ghostty.
 
 ## Stow Usage
 
@@ -236,11 +224,15 @@ dotfiles/
 ├── nvim-notes/.config/nvim-notes/  # → ~/.config/nvim-notes/
 ├── tmux/.config/tmux/       # → ~/.config/tmux/
 ├── herdr/.config/herdr/     # → ~/.config/herdr/
-├── alacritty/.config/alacritty/  # → ~/.config/alacritty/
-├── hypr/.config/hypr/       # → ~/.config/hypr/ (omarchy only)
-├── omarchy/.config/omarchy/extensions/  # → ~/.config/omarchy/extensions/ (omarchy only, one file)
+├── ghostty/.config/ghostty/ # → ~/.config/ghostty/
 ├── fish/.config/fish/       # → ~/.config/fish/
-├── mise/.config/mise/       # → ~/.config/mise/ (work)
-├── mise-omarc/.config/mise/ # → ~/.config/mise/ (personal)
-└── flo/.config/flo/         # → ~/.config/flo/
+├── mise/.config/mise/       # → ~/.config/mise/config.toml (every machine)
+├── hub/.config/hub/         # → ~/.config/hub/
+├── visidata/.visidatarc     # → ~/.visidatarc
+└── niri/                    # niri laptop only
+    ├── .config/niri/                  # → ~/.config/niri/
+    ├── .config/wlr-which-key/         # → ~/.config/wlr-which-key/
+    ├── .config/mise/conf.d/niri.toml  # → mise layer
+    ├── .config/environment.d/mise.conf
+    └── .local/bin/niri-focus-or-launch
 ```

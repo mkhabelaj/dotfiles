@@ -1,7 +1,5 @@
 ## ingnore ds_store files
 .DS_Store
-# ignore themes folder alacritty/.config/alacritty/themes 
-alacritty/.config/alacritty/themes
 tmux/.config/tmux/plugins/
 
 # Backup files
@@ -24,5 +22,6 @@ herdr/.config/herdr/.plugins.lock
 # fish
 fish/.config/fish/conf.d/fish_frozen_key_bindings.fish
 
-# hypr - machine-specific, rewritten by omarchy-hyprland-monitor-scaling
-hypr/.config/hypr/monitors.lua
+# niri - NiriMod temp files and hand-made backups
+niri/.config/niri/**/.nirimod_tmp_*
+niri/.config/niri/**/*.bak-*
