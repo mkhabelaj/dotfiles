@@ -5,7 +5,12 @@
 #function fish_greeting
 #    # smth smth
 #end
-mise activate fish | source
+# Interactive only: niri-session imports the login shell's env into systemd,
+# and leaked __MISE_* state makes shims strip /usr/bin from PATH. Non-interactive
+# shells get tools via the shims on PATH (environment.d).
+if status is-interactive
+    mise activate fish | source
+end
 set -gx TMUX_CONFIG ~/.config/tmux/tmux.conf
 alias s='sesh connect (sesh list -i | gum filter --limit 1 --placeholder "Pick a sesh" --prompt="⚡")'
 alias sg='sesh connect (sesh list -i | gum filter --limit 1 --placeholder "Pick a sesh" --prompt="⚡")'
