@@ -1,0 +1,7 @@
+[Unit]
+Description=Sync the nvn note vaults with GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/nvim-notes/nvn-sync auto

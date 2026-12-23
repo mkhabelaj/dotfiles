@@ -119,6 +119,19 @@ in a floating Ghostty; full sessions open as a normal tiled window.
 | `d` · `b` | Open todos · triage the inbox | tiled |
 | `s` / `u` | `nvn-sync sync` (commit, `pull --rebase`, push, both vaults) / `nvn-sync files` | floating |
 
+**Auto-sync:** a systemd user timer runs `nvn-sync auto` a minute after login
+and every 10 minutes after that: commit, `pull --rebase`, push, through gh's
+token over HTTPS, so a passphrase-protected SSH key doesn't block it. If
+GitHub has a conflicting edit, the pull is aborted, your work stays
+committed locally, and the status widget shows `!` until you resolve it
+(`git pull --rebase` in the vault, fix, then `nvn-sync sync`). Enable it
+once per machine after stowing:
+
+```bash
+systemctl --user enable --now nvn-sync.timer
+journalctl --user -u nvn-sync   # what each run did
+```
+
 Under the hood, `nvn-run [action]` opens nvn straight into `:Notes <action>`
 (`new`, `template`, `inbox`, `triage`, `todos`, `find`, `search`, `tags`,
 `yesterday`, `tomorrow`), the same functions as the dashboard and `<leader>n*`

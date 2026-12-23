@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync the nvn note vaults with GitHub every 10 minutes
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

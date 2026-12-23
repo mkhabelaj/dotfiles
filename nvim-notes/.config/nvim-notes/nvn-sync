@@ -6,10 +6,14 @@
                     is synced, so the widget hides.
   nvn-sync files    full list of unsynced files, for a terminal
   nvn-sync sync     commit local changes, pull --rebase, push (both vaults)
+  nvn-sync auto     the same, unattended (systemd timer): a pull that doesn't
+                    rebase cleanly is aborted and flagged in `status` instead
+                    of leaving the vault mid-rebase
 
 On niri, `files` and `sync` are in the which-key Notes menu (Mod+Space n).
 """
 
+import fcntl
 import json
 import os
 import socket
@@ -33,16 +37,20 @@ ICON = ""
 def git(repo, *args, remote=False, capture=True, timeout=None):
     """Run git in `repo`.
 
-    Remote commands can't prompt (the bar has no terminal): HTTPS remotes
-    authenticate through gh's stored token without touching the user's git
-    config, and SSH remotes fail fast instead of asking for a passphrase.
+    Remote commands can't prompt (the bar and the timer have no terminal):
+    GitHub SSH remotes are rewritten to HTTPS and authenticate through gh's
+    stored token without touching the user's git config, so a passphrase-
+    protected key never blocks a sync. Other SSH remotes fail fast.
     Local commands skip optional locks so the 30s poll never makes a
     concurrent `git add` in sync fail with "index.lock exists".
     """
     cmd = ["git"]
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
     if remote:
-        cmd += ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
+        cmd += [
+            "-c", "url.https://github.com/.insteadOf=git@github.com:",
+            "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
+        ]
         env |= {
             "GIT_TERMINAL_PROMPT": "0",
             "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10",
@@ -61,14 +69,26 @@ class VaultState:
     behind: int = 0
     remote_files: list = field(default_factory=list)
     fetch_failed: bool = False
+    conflict: bool = False  # an unattended pull was aborted
 
     @property
     def synced(self):
-        return not (self.changes or self.ahead or self.behind)
+        return not (self.changes or self.ahead or self.behind or self.conflict)
 
 
 def active_vaults():
     return [v for v in VAULTS if (v / ".git").is_dir()]
+
+
+def conflict_stamp(repo):
+    return STATE / f"{repo.name}.conflict"
+
+
+def mid_operation(repo):
+    """True while a rebase or merge is unfinished; committing then would
+    capture conflict markers."""
+    git_dir = repo / ".git"
+    return any((git_dir / p).exists() for p in ("rebase-merge", "rebase-apply", "MERGE_HEAD"))
 
 
 def has_upstream(repo):
@@ -120,7 +140,7 @@ def local_changes(repo):
 
 
 def collect(repo, fetch):
-    state = VaultState(name=repo.name)
+    state = VaultState(name=repo.name, conflict=conflict_stamp(repo).exists())
     if fetch:
         state.fetch_failed = not maybe_fetch(repo)
     state.changes = local_changes(repo)
@@ -138,6 +158,9 @@ def render(state, limit):
     if state.synced:
         return []
     lines = [state.name]
+    if state.conflict:
+        lines.append("  auto-sync stopped: GitHub has changes that conflict with yours;")
+        lines.append(f"  run `git pull --rebase` in ~/{state.name} and fix them, then sync")
     if state.changes:
         shown = state.changes[:limit] if limit else state.changes
         lines.append(f"  {len(state.changes)} unsaved file(s):")
@@ -162,6 +185,7 @@ def cmd_status():
         ("●", sum(len(s.changes) for s in states)),
         ("↑", sum(s.ahead for s in states)),
         ("↓", sum(s.behind for s in states)),
+        ("!", sum(s.conflict for s in states)),
     ):
         if total:
             parts.append(f"{symbol}{total}")
@@ -179,8 +203,11 @@ def cmd_files():
     return 0
 
 
-def sync_vault(repo):
+def sync_vault(repo, auto=False):
     print(f"── {repo.name} ──")
+    if mid_operation(repo):
+        print(f"a rebase or merge is in progress in {repo}; finish it first")
+        return False
     if git(repo, "status", "--porcelain").stdout.strip():
         message = f"sync: {socket.gethostname()} {datetime.now():%Y-%m-%d %H:%M}"
         if git(repo, "add", "-A", capture=False).returncode or git(repo, "commit", "-q", "-m", message, capture=False).returncode:
@@ -191,26 +218,44 @@ def sync_vault(repo):
         print("no upstream branch; skipping pull/push")
     else:
         if git(repo, "pull", "--rebase", remote=True, capture=False).returncode:
-            print(f"pull failed; resolve it in {repo} (git status), then run sync again")
+            if auto and mid_operation(repo):
+                git(repo, "rebase", "--abort", capture=False)
+                STATE.mkdir(parents=True, exist_ok=True)
+                conflict_stamp(repo).touch()
+                print("pull conflicts with local commits; aborted and flagged in status")
+            else:
+                print(f"pull failed; resolve it in {repo} (git status), then run sync again")
             return False
         if git(repo, "push", remote=True, capture=False).returncode:
             print("push failed")
             return False
+    conflict_stamp(repo).unlink(missing_ok=True)
     print("synced")
     return True
 
 
-def cmd_sync():
+def cmd_sync(auto=False):
+    # One sync at a time: the timer and a manual click can overlap.
+    STATE.mkdir(parents=True, exist_ok=True)
+    lock = open(STATE / "sync.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if auto else 0))
+    except BlockingIOError:
+        print("another sync is running; skipping")
+        return 0
     ok = True
     for repo in active_vaults():
-        ok = sync_vault(repo) and ok
+        if auto and conflict_stamp(repo).exists():
+            print(f"── {repo.name} ──\nskipped: unresolved conflict (see status)\n")
+            continue
+        ok = sync_vault(repo, auto) and ok
         print()
     for stamp in STATE.glob("*.fetched"):  # re-check the remote on the next poll
         stamp.unlink(missing_ok=True)
     return 0 if ok else 1
 
 
-COMMANDS = {"status": cmd_status, "files": cmd_files, "sync": cmd_sync}
+COMMANDS = {"status": cmd_status, "files": cmd_files, "sync": cmd_sync, "auto": lambda: cmd_sync(auto=True)}
 
 if __name__ == "__main__":
     # The bar's login shell may run in the C locale; line buffering keeps our
@@ -218,6 +263,6 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     command = COMMANDS.get(sys.argv[1] if len(sys.argv) > 1 else "status")
     if command is None:
-        print("usage: nvn-sync [status|files|sync]", file=sys.stderr)
+        print("usage: nvn-sync [status|files|sync|auto]", file=sys.stderr)
         sys.exit(2)
     sys.exit(command())
