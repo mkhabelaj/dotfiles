@@ -1,7 +1,9 @@
 # Main menu (Mod+Space). Apps sit at the top level with the same letters as the
-# Mod+Ctrl+Alt+Shift app binds; navigation lives in the submenus (w, s, l, O).
+# Mod+Ctrl+Alt+Shift app binds; navigation lives in the submenus (w, s, l, v).
 # o = overview, same letter as Mod+O.
 # Lowercase h/j/k/l = focus, uppercase H/J/K/L = move. "↻" = menu stays open.
+# Menus that matter day to day open on lowercase keys: Shift doesn't always
+# register from the Voyager in time, and a missed one turns O into o.
 font: MesloLGS Nerd Font 12
 background: "#1e1e2ed0"
 color: "#cdd6f4"
@@ -262,52 +264,47 @@ menu:
     desc: Overview (see everything)
     cmd: niri msg action toggle-overview
 
-  - key: "O"
-    desc: Monitors…
+  - key: "v"
+    desc: Monitors (view)…
+    # No keep_open here: focus jumps screens, leaving the menu behind, and a
+    # repeating "send to other monitor" bounces the window back and forth.
     submenu:
       - key: "n"
-        desc: ↻ Other monitor
+        desc: Other monitor
         cmd: niri msg action focus-monitor-next
-        keep_open: true
-      - key: "N"
-        desc: ↻ Send window to other monitor
+      - key: "m"
+        desc: Move window to other monitor
         cmd: niri msg action move-window-to-monitor-next
-        keep_open: true
+      - key: "N"
+        desc: Send window to other monitor
+        cmd: niri msg action move-window-to-monitor-next
       - key: "w"
         desc: Send whole workspace to other monitor
         cmd: niri msg action move-workspace-to-monitor-next
       - key: "h"
-        desc: ↻ Focus monitor left
+        desc: Focus monitor left
         cmd: niri msg action focus-monitor-left
-        keep_open: true
       - key: "l"
-        desc: ↻ Focus monitor right
+        desc: Focus monitor right
         cmd: niri msg action focus-monitor-right
-        keep_open: true
       - key: "k"
-        desc: ↻ Focus monitor up
+        desc: Focus monitor up
         cmd: niri msg action focus-monitor-up
-        keep_open: true
       - key: "j"
-        desc: ↻ Focus monitor down
+        desc: Focus monitor down
         cmd: niri msg action focus-monitor-down
-        keep_open: true
       - key: "H"
-        desc: ↻ Send column left
+        desc: Send column left
         cmd: niri msg action move-column-to-monitor-left
-        keep_open: true
       - key: "L"
-        desc: ↻ Send column right
+        desc: Send column right
         cmd: niri msg action move-column-to-monitor-right
-        keep_open: true
       - key: "K"
-        desc: ↻ Send column up
+        desc: Send column up
         cmd: niri msg action move-column-to-monitor-up
-        keep_open: true
       - key: "J"
-        desc: ↻ Send column down
+        desc: Send column down
         cmd: niri msg action move-column-to-monitor-down
-        keep_open: true
       - key: "p"
         desc: Turn monitors off
         cmd: niri msg action power-off-monitors
