@@ -34,6 +34,9 @@ menu:
   - key: "i"
     desc: iCloud
     cmd: chromium --app=https://www.icloud.com/
+  - key: "u"
+    desc: KodeKloud (study)
+    cmd: chromium --app=https://learn.kodekloud.com/
   - key: "t"
     desc: Terminal
     cmd: ghostty
