@@ -1,0 +1,29 @@
+# iCloud Drive at ~/iCloud, on demand: the whole tree is browsable, a file
+# downloads when opened and stays cached (up to 10G, a week unused) so it
+# reopens offline. Saves upload a few seconds later; ones that haven't gone
+# out before shutdown wait in the cache and upload on the next mount.
+#
+# Setup: `rclone config` -> new remote "icloud-drive", type iclouddrive (needs
+# "Access iCloud Data on the Web" on; Advanced Data Protection must be off).
+# Then: systemctl --user enable --now icloud-mount
+# Apple's session expires every so often; the mount then stops, you get a
+# notification, and you fix it with: rclone config reconnect icloud-drive:
+[Unit]
+Description=Mount iCloud Drive at ~/iCloud
+After=network-online.target
+OnFailure=icloud-mount-failed.service
+
+[Service]
+Type=notify
+# Shim by full path (systemd ignores PATH for ExecStart); PATH lets the shim
+# find mise and its tools without the niri session environment.
+Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStartPre=/usr/bin/mkdir -p %h/iCloud
+# Changes made elsewhere (phone, icloud.com) show up within dir-cache-time.
+ExecStart=%h/.local/share/mise/shims/rclone mount icloud-drive: %h/iCloud \
+    --vfs-cache-mode full --vfs-cache-max-size 10G --vfs-cache-max-age 168h \
+    --dir-cache-time 1m --log-level NOTICE
+ExecStop=/usr/bin/fusermount3 -u %h/iCloud
+
+[Install]
+WantedBy=default.target

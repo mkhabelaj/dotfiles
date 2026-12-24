@@ -1,0 +1,3 @@
+[tools]
+# Personal machines only (stowed by the `icloud` package): mounts iCloud Drive.
+rclone = "latest"

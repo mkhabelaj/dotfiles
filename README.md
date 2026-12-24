@@ -21,6 +21,7 @@ git clone git@github.com:mkhabelaj/dotfiles.git ~/dotfiles && cd ~/dotfiles
 # 4. Stow -- move any existing ~/.config/<pkg> aside first (mv x x.pre-stow)
 stow nvim nvim-octo nvim-notes tmux herdr ghostty fish mise hub visidata
 stow niri                  # niri laptop only
+stow icloud                # personal machines: iCloud Drive at ~/iCloud
 
 # 5. Tools + prompt
 mise install
@@ -41,14 +42,15 @@ fisher install pure-fish/pure
 | `mise` | mise tools shared by every machine |
 | `hub` | hub workflow TUI config (binary installed by mise) |
 | `visidata` | VisiData CSV/TSV TUI (Tokyo Night Storm theme) |
+| `icloud` | **Personal machines**: iCloud Drive mounted on demand at `~/iCloud` (rclone) |
 | `niri` | **niri laptop only**: niri config, wlr-which-key menus, its own mise layer, session PATH, `niri-focus-or-launch` |
 
 ## What mise Installs
 
 `mise/.config/mise/config.toml` is shared by every machine. Profile-specific
 tools are layered on top from `~/.config/mise/conf.d/*.toml`, which only exist
-where their package is stowed -- `niri` adds `conf.d/niri.toml`, so Ubuntu never
-sees those tools.
+where their package is stowed -- `niri` adds `conf.d/niri.toml` and `icloud` adds
+`conf.d/icloud.toml` (rclone), so Ubuntu never sees those tools.
 
 Only `stow`, `fish`, `ghostty` and `claude` come from the OS; the mise config
 lists `claude` commented out as `# system package`. tmux comes from mise as a
@@ -179,6 +181,27 @@ from obsidian-ls; a small contextual source adds callout types after `> [!`
 
 **Other**: `zz`/`zZ` zen mode · `us`/`uw`/`uc` toggle spell/wrap/word-count ·
 floating `:` cmdline (noice).
+
+## iCloud Drive (`icloud`, personal machines)
+
+iCloud Drive is mounted at `~/iCloud` by `icloud-mount.service` (rclone). The
+whole folder tree is browsable; a file downloads when opened and stays cached
+(10G, a week unused), so it reopens offline. New and edited files upload a few
+seconds after saving; deletes go to iCloud's Recently Deleted. Changes from the
+phone show up within a minute.
+
+One-time setup (needs "Access iCloud Data on the Web" on and Advanced Data
+Protection off on the Apple ID):
+
+```bash
+rclone config                       # n -> name: icloud-drive, storage: iclouddrive,
+                                    # service: drive, client ID: blank, 2FA from the iPhone
+systemctl --user enable --now icloud-mount
+```
+
+Apple's session expires every so often; the mount stops and a notification
+says to run `rclone config reconnect icloud-drive:` then
+`systemctl --user restart icloud-mount`. Logs: `journalctl --user -u icloud-mount`.
 
 ## niri (`niri`, laptop only)
 

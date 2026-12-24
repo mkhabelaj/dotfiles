@@ -1,0 +1,6 @@
+[Unit]
+Description=Tell the user the iCloud mount stopped
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/notify-send -a icloud -u critical "iCloud Drive isn't mounted" "If Apple's sign-in expired: rclone config reconnect icloud-drive:\nThen: systemctl --user restart icloud-mount\nDetails: journalctl --user -u icloud-mount"
