@@ -38,8 +38,32 @@ menu:
     desc: Terminal
     cmd: ghostty
   - key: "f"
-    desc: Files
-    cmd: nautilus
+    desc: Files…
+    submenu:
+      - key: "f"
+        desc: Home
+        cmd: nautilus --new-window
+      - key: "i"
+        desc: iCloud Drive
+        cmd: nautilus --new-window ~/iCloud
+      - key: "d"
+        desc: Downloads
+        cmd: nautilus --new-window ~/Downloads
+      - key: "o"
+        desc: Documents
+        cmd: nautilus --new-window ~/Documents
+      - key: "v"
+        desc: Notes vault
+        cmd: nautilus --new-window ~/vault
+      - key: "w"
+        desc: Work vault
+        cmd: nautilus --new-window ~/work-vault
+      - key: "c"
+        desc: Dotfiles (config)
+        cmd: nautilus --new-window ~/dotfiles
+      - key: "y"
+        desc: Yazi (terminal)
+        cmd: ghostty -e yazi
   - key: "d"
     desc: Dictation
     cmd: voxtype record toggle
