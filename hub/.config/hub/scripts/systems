@@ -24,7 +24,9 @@ On a new machine, run it from the clone as ./setup (hub isn't installed yet).
 
 import inspect
 import os
+import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -40,7 +42,7 @@ DOTFILES = Path(__file__).resolve().parents[4]  # <dotfiles>/hub/.config/hub/scr
 MANIFEST = DOTFILES / "systems.toml"
 CHOICE = HOME / ".config/systems/components"
 UNIT_DIR = HOME / ".config/systemd/user"
-WRITTEN_DIRS = (".config/systemd/user", ".config/mise/conf.d", ".local/bin", ".local/share")
+WRITTEN_DIRS = (".config/fish", ".config/systemd/user",".config/mise/conf.d", ".local/bin", ".local/share")
 STOW_IGNORED =("README", "LICENSE", "COPYING", ".gitignore", ".stow-local-ignore")
 DRY = False
 
@@ -51,11 +53,40 @@ GREEN, RED, DIM, OFF = ("\033[32m", "\033[31m", "\033[2m", "\033[0m") if sys.std
 
 def manifest():
     data = tomllib.loads(MANIFEST.read_text())
-    always, profiles = data.pop("always", []), data.pop("profiles", {})
-    return data, profiles, always
+    always, profiles, os_needs = data.pop("always", []), data.pop("profiles", {}), data.pop("os", {})
+    return data, profiles, always, os_needs
 
 
-COMPONENTS, PROFILES, ALWAYS = manifest()
+COMPONENTS, PROFILES, ALWAYS, OS = manifest()
+
+
+# ── what the OS has to provide ───────────────────────────────────────────────
+
+def os_missing():
+    """Commands from [os] (needs, and the `other` ones like mise) not on PATH."""
+    return [c for c in [*OS.get("needs", []), *OS.get("other", {})] if not shutil.which(c)]
+
+
+def distro_ids():
+    try:
+        info = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines() if "=" in line)
+    except OSError:
+        return []
+    return [info.get("ID", "").strip('"'), *info.get("ID_LIKE", "").strip('"').split()]
+
+
+def os_report(missing):
+    """How to get the missing commands, for this distro; lines to print."""
+    lines = [f"missing from the OS: {' '.join(missing)}"]
+    if any(c in OS.get("needs", []) for c in missing):
+        install = OS.get("install", {})
+        line = next((install[d] for d in distro_ids() if d in install), None)
+        if line:
+            lines.append(f"install them: {line}")
+        else:
+            lines.append(f"install them with your package manager (known lines: {', '.join(install)})")
+    lines += [f"install {c}: {OS['other'][c]}" for c in missing if c in OS.get("other", {})]
+    return lines
 
 
 def resolve(names):
@@ -237,8 +268,13 @@ def cmd_check(*names):
     comps = resolve(names) if names else chosen()
     if saved_choice() is None and not names:
         print(f"{DIM}(no saved choice yet; checking what's already here. Save it with: systems setup keep){OFF}")
-    width = max(len(n) for n in comps)
-    bad = 0
+    width = max(len(n) for n in [*comps, "os"])
+    missing = os_missing()
+    bad = bool(missing)
+    print(f"{RED}✗{OFF} {'os':<{width}}  what setup needs from the OS" if missing else
+          f"{GREEN}✓{OFF} {'os':<{width}}  what setup needs from the OS")
+    for line in os_report(missing) if missing else []:
+        print(f"    {RED}{line}{OFF}")
     for name in comps:
         found = problems(name)
         bad += bool(found)
@@ -264,11 +300,24 @@ def sh(command, quiet=False):
     return subprocess.run(command, shell=True, capture_output=quiet).returncode == 0
 
 
-def stow(pkg, delete=False):
+def stow(pkg, delete=False, move_aside=()):
+    """Stow (or with delete, unstow) `pkg`. Files in `move_aside` (ones a
+    program writes on first run, like fish's config.fish) are renamed to
+    x.pre-stow when they're in the way; anything else in the way stops it."""
     flag = "-D" if delete else ""
     base = f"stow -d {shlex.quote(str(DOTFILES))} -t {shlex.quote(str(HOME))}"
     if not delete:
         trial = subprocess.run(f"{base} -n {pkg}", shell=True, capture_output=True, text=True)
+        in_way = {HOME / t for t in re.findall(r"existing target (.+?) since", trial.stderr)}
+        movable = {Path(os.path.expanduser(p)) for p in move_aside}
+        if trial.returncode and in_way and in_way <= movable:
+            for path in sorted(in_way):
+                print(f"  {path} is in the way; moving it to {path.name}.pre-stow")
+                if not DRY:
+                    path.rename(path.with_name(path.name + ".pre-stow"))
+            if DRY:
+                return sh(f"{base} {pkg}")
+            trial = subprocess.run(f"{base} -n {pkg}", shell=True, capture_output=True, text=True)
         if trial.returncode:
             print(f"  {RED}can't stow {pkg}: something is already there.{OFF} Move it aside (e.g. x -> x.pre-stow) and run again:")
             print("    " + trial.stderr.strip().replace("\n", "\n    "))
@@ -278,6 +327,13 @@ def stow(pkg, delete=False):
 
 def apply(comps, notes=False):
     """Set up `comps` (dependency order): stows, then steps, clones, units."""
+    if missing := os_missing():
+        print("── os")
+        for line in os_report(missing):
+            print(f"  {RED}{line}{OFF}")
+        if not DRY:
+            print("\nRun that, then run this again.")
+            return 1
     ok = True
     print("── stow")
     if not DRY:
@@ -287,10 +343,12 @@ def apply(comps, notes=False):
         for d in WRITTEN_DIRS:
             (HOME / d).mkdir(parents=True, exist_ok=True)
     linked = False
-    for pkg in dict.fromkeys(p for c in comps for p in COMPONENTS[c].get("stow", [])):
-        if not stowed(pkg):
-            linked = True
-            ok = stow(pkg) and ok
+    for name in comps:
+        aside = COMPONENTS[name].get("move_aside", [])
+        for pkg in COMPONENTS[name].get("stow", []):
+            if not stowed(pkg):
+                linked = True
+                ok = stow(pkg, move_aside=aside) and ok
     units = [u for c in comps for u in COMPONENTS[c].get("enable", [])]
     systemd = bool(units) and have_systemd()
     if systemd and linked:  # newly linked units

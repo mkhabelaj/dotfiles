@@ -10,16 +10,33 @@
 #   clone  = GitHub repos it clones (gh repo clone), "repo" -> "to"
 #   enable = systemd user units it turns on (they come from its stow packages)
 #   notes  = things only you can do; printed after setup
+#   move_aside = files a program writes on first run that may block stowing;
+#            renamed to x.pre-stow (anything else in the way stops setup)
 # Setup does all stows first, then steps, clones and units, in dependency order.
 #
 # What this machine chose lives outside the repo, in ~/.config/systems/components.
 
 always = ["mise", "hub"]  # every machine, whatever it chose
 
+# What setup needs from the OS. Installing OS packages is the one thing that
+# differs per distro, so setup doesn't: it checks these commands, prints the
+# line for your distro (matched on ID / ID_LIKE in /etc/os-release) and stops
+# until you've run it. Everything after that comes from mise, so it's the same
+# on any distro. cc is for mise's cargo builds (harper-ls).
+[os]
+needs = ["git", "curl", "unzip", "stow", "fish", "cc"]
+install.arch   = "sudo pacman -S --needed git curl unzip stow fish base-devel"
+install.debian = "sudo apt install git curl unzip stow fish build-essential"
+install.fedora = "sudo dnf install git curl unzip stow fish gcc"
+other.mise = "curl https://mise.run | sh"  # not an OS package anywhere
+
 [profiles]
 laptop = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "ghostty", "visidata",
           "notes-personal", "notes-work", "icloud", "niri"]
 work   = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "visidata", "notes-work"]
+desktop = ["fish", "nvim", "tmux", "notes-personal"]  # home/gaming PC (WSL): write notes, a light shell
+notes   = ["notes-personal"]                          # just your notes, synced, on any machine
+minimal = ["fish", "nvim", "tmux"]                    # a server or a box you ssh into
 
 # ── shared base ──────────────────────────────────────────────────────────────
 
@@ -47,8 +64,13 @@ steps = [
 [fish]
 description = "fish shell with the pure prompt"
 stow = ["fish"]
+# Opening fish (or installing fisher) before setup writes these two; they're
+# moved to x.pre-stow so the repo's versions can be linked.
+move_aside = ["~/.config/fish/config.fish", "~/.config/fish/fish_plugins"]
 steps = [
-  { name = "pure prompt", check = "fish -c 'fisher list' | grep -qx pure-fish/pure", run = "fish -c 'fisher install pure-fish/pure'" },
+  # fisher installs itself: fetched once if missing, then `fisher update`
+  # installs everything in fish_plugins (fisher and pure), on any distro.
+  { name = "fisher + pure prompt", check = "fish -c 'fisher list' | grep -qx pure-fish/pure", run = "fish -c 'type -q fisher; or curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source; and fisher update'" },
 ]
 
 [nvim]
@@ -59,7 +81,7 @@ needs = ["mise"]
 [nvim-octo]
 description = "Neovim PR review (nvo)"
 stow = ["nvim-octo"]
-needs = ["mise", "gh-auth"]
+needs = ["mise", "gh-auth", "fish"]  # the nvo command is a fish function
 notes = ["launch nvo once in a terminal to install plugins, then run :Themify install"]
 
 [tmux]
@@ -86,7 +108,7 @@ needs = ["mise"]
 [notes]
 description = "nvn writing setup (Neovim notes instance)"
 stow = ["nvim-notes"]
-needs = ["mise"]
+needs = ["mise", "fish"]  # the nvn command is a fish function
 notes = ["launch nvn once in a terminal to install plugins (the prompt can't be answered headlessly), then run :Themify install"]
 
 # A vault isn't set up until it syncs: each needs notes-sync, and its step

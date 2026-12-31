@@ -4,21 +4,22 @@ Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/) an
 
 ## Quick Start
 
+Any Linux with git and python3 >= 3.11:
+
 ```bash
-# 1. OS packages (the only things not installed by mise; python3 >= 3.11)
-sudo pacman -S stow fish ghostty fisher             # CachyOS / Arch
-# sudo apt install stow fish                        # Ubuntu (+ ghostty, fisher per their docs)
-
-# 2. Install mise
-curl https://mise.run | sh
-
-# 3. Clone, then set up
-git clone git@github.com:mkhabelaj/dotfiles.git ~/dotfiles && cd ~/dotfiles
+git clone https://github.com/mkhabelaj/dotfiles.git ~/dotfiles && cd ~/dotfiles
 ./setup
 ```
 
-`./setup` asks what this machine should have, then sets it all up. Run
-`./setup -n` first to see the plan without changing anything.
+`./setup` first checks what it needs from the OS (git, curl, unzip, stow, fish,
+a C compiler, mise). Installing OS packages is the only step that differs per
+distro, so it doesn't do it: it prints the command for yours (pacman, apt or
+dnf; the lines are `[os]` in `systems.toml`), plus `curl https://mise.run | sh`
+for mise, and stops. Run those, then `./setup` again. From there everything
+comes from mise and fisher, the same on every distro: it asks what this
+machine should have and sets it all up. Run `./setup -n` first to see the plan
+without changing anything. GUI apps (ghostty, niri) are yours to install from
+your distro if a component needs them.
 
 ## Setting up and checking a machine: `systems`
 
@@ -34,7 +35,7 @@ hub is installed, the same script runs from hub.
 |---|---|
 | `mise`, `hub` | **Always included.** mise and its tools (`mise install`), hub |
 | `gh-auth` | GitHub CLI login (`gh auth login`); pulled in by what needs it |
-| `fish` | fish config + the pure prompt (`fisher install`) |
+| `fish` | fish config, fisher (installs itself if missing) and the plugins in `fish_plugins` (pure) |
 | `nvim`, `nvim-octo`, `tmux`, `herdr`, `ghostty`, `visidata` | that package's config |
 | `notes` | the `nvn` notes editor (`nvim-notes`); pulled in by the vault components |
 | `notes-personal` / `notes-work` | clones `~/vault` / `~/work-vault` and keeps it syncing: brings `notes-sync`, and the check fails if that vault's auto-sync is stuck |
@@ -42,9 +43,19 @@ hub is installed, the same script runs from hub.
 | `icloud` | iCloud Drive at `~/iCloud`: walks you through `rclone config`, starts the mount |
 | `niri` | niri desktop (laptop only) |
 
-Profiles: **`laptop`** (everything) and **`work`** (no personal notes, iCloud,
-ghostty or niri). Picking a component also picks what it needs (`notes-work`
-brings `notes` and `gh-auth`).
+Profiles:
+
+| Profile | For | Has |
+|---|---|---|
+| `laptop` | the niri laptop | everything |
+| `work` | the work machine | shell, editors, tmux, herdr, visidata, work notes (no personal notes, iCloud, ghostty or niri) |
+| `desktop` | home/gaming PC (WSL) | fish, nvim, tmux, personal notes |
+| `notes` | anywhere you only want your notes | personal notes, synced (plus fish, for `nvn`) |
+| `minimal` | a server or a box you ssh into | fish, nvim, tmux |
+
+Picking a component also picks what it needs (`notes-work` brings `notes`,
+`notes-sync`, `fish` and `gh-auth`). Profiles are just starting points: add
+or remove single components afterwards (systems › components).
 
 ### First time on a machine
 
@@ -61,13 +72,17 @@ Until you do that, `systems` guesses from what's on disk. A guess can't tell
 "deleted by accident" from "never had it": remove `~/vault` and the guess just
 stops expecting it, so nothing gets fixed.
 
-What setup does, in order: stows the packages, then for each component (what
+What setup does, in order: checks the OS commands (stops with your distro's
+install line if any are missing), stows the packages, then for each component (what
 it needs first) runs its one-time steps (`mise install`, the fish prompt, gh and
 rclone logins, which you answer in your terminal), clones its repos and enables
 its units. **Anything already done is skipped**, so running it again is safe.
 If a config is already in the way (`~/.config/nvim`, say) it stops and tells
-you; move it aside (`mv x x.pre-stow`) and run it again. It ends with what only
-you can do (first launch of `nvn`/`nvo`).
+you; move it aside (`mv x x.pre-stow`) and run it again. The exception is
+files a program writes on first run (fish's `config.fish` and `fisher`'s
+`fish_plugins`, listed as `move_aside` in `systems.toml`): setup renames those
+to `x.pre-stow` itself. It ends with what only you can do (first launch of
+`nvn`/`nvo`).
 
 The choice is saved in `~/.config/systems/components` (not in the repo, so each
 machine has its own).
@@ -110,7 +125,7 @@ it from then on.
 | `tmux` | Tmux |
 | `herdr` | Herdr terminal workspace manager |
 | `ghostty` | Ghostty terminal (GPU, inline images) |
-| `fish` | Fish shell (needs `fisher` + the `pure` prompt) |
+| `fish` | Fish shell; plugins (fisher, pure) listed in `fish_plugins` |
 | `mise` | mise tools shared by every machine |
 | `hub` | hub workflow TUI config (binary installed by mise) |
 | `visidata` | VisiData CSV/TSV TUI (Tokyo Night Storm theme) |
