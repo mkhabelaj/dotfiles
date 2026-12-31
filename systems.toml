@@ -1,0 +1,121 @@
+# What a machine can have, for hub/.config/hub/scripts/systems (./setup).
+#
+# A component is a piece you choose per machine. Each can:
+#   stow   = dotfiles packages it links into ~
+#   needs  = components it depends on (added with it, set up before it)
+#   steps  = one-time setup: `check` exits 0 when done; otherwise `run` runs in
+#            your terminal (logins and prompts are yours to answer)
+#   clone  = GitHub repos it clones (gh repo clone), "repo" -> "to"
+#   enable = systemd user units it turns on (they come from its stow packages)
+#   notes  = things only you can do; printed after setup
+# Setup does all stows first, then steps, clones and units, in dependency order.
+#
+# What this machine chose lives outside the repo, in ~/.config/systems/components.
+
+always = ["mise", "hub"]  # every machine, whatever it chose
+
+[profiles]
+laptop = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "ghostty", "visidata",
+          "notes-personal", "notes-work", "notes-sync", "icloud", "niri"]
+work   = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "visidata",
+          "notes-work", "notes-sync"]
+
+# ── shared base ──────────────────────────────────────────────────────────────
+
+[mise]
+description = "mise and every tool it installs"
+stow = ["mise"]
+steps = [
+  { name = "mise tools installed", check = 'test -z "$(mise ls --missing 2>/dev/null)"', run = "mise install" },
+]
+
+[hub]
+description = "hub workflow menus (this script lives here)"
+stow = ["hub"]
+needs = ["mise"]
+
+[gh-auth]
+description = "GitHub CLI logged in"
+needs = ["mise"]
+steps = [
+  { name = "gh logged in", check = "gh auth token >/dev/null", run = "gh auth login" },
+]
+
+# ── shell, editors, terminals ────────────────────────────────────────────────
+
+[fish]
+description = "fish shell with the pure prompt"
+stow = ["fish"]
+steps = [
+  { name = "pure prompt", check = "fish -c 'fisher list' | grep -qx pure-fish/pure", run = "fish -c 'fisher install pure-fish/pure'" },
+]
+
+[nvim]
+description = "Neovim"
+stow = ["nvim"]
+needs = ["mise"]
+
+[nvim-octo]
+description = "Neovim PR review (nvo)"
+stow = ["nvim-octo"]
+needs = ["mise", "gh-auth"]
+notes = ["launch nvo once in a terminal to install plugins, then run :Themify install"]
+
+[tmux]
+description = "tmux"
+stow = ["tmux"]
+needs = ["mise"]
+
+[herdr]
+description = "herdr workspace manager"
+stow = ["herdr"]
+needs = ["mise"]
+
+[ghostty]
+description = "Ghostty terminal config (ghostty itself comes from the OS)"
+stow = ["ghostty"]
+
+[visidata]
+description = "VisiData"
+stow = ["visidata"]
+needs = ["mise"]
+
+# ── notes ────────────────────────────────────────────────────────────────────
+
+[notes]
+description = "nvn writing setup (Neovim notes instance)"
+stow = ["nvim-notes"]
+needs = ["mise"]
+notes = ["launch nvn once in a terminal to install plugins (the prompt can't be answered headlessly), then run :Themify install"]
+
+[notes-personal]
+description = "personal vault at ~/vault"
+needs = ["notes", "gh-auth"]
+clone = [{ repo = "mkhabelaj/vault", to = "~/vault" }]
+
+[notes-work]
+description = "work vault at ~/work-vault"
+needs = ["notes", "gh-auth"]
+clone = [{ repo = "mkhabelaj/work-vault", to = "~/work-vault" }]
+
+[notes-sync]
+description = "sync the vaults cloned on this machine with GitHub every 10 minutes"
+needs = ["notes", "gh-auth"]
+enable = ["nvn-sync.timer"]
+
+# ── personal machines ────────────────────────────────────────────────────────
+
+[icloud]
+description = "iCloud Drive mounted at ~/iCloud (rclone)"
+stow = ["icloud"]
+needs = ["mise"]
+steps = [
+  { name = "rclone remote icloud-drive", check = "rclone listremotes | grep -qx icloud-drive:", run = "echo 'New remote: name icloud-drive, storage iclouddrive, service drive, client ID blank, 2FA from the iPhone.' && rclone config" },
+]
+enable = ["icloud-mount.service"]
+
+[niri]
+description = "niri desktop, which-key menus and its mise layer (laptop only)"
+stow = ["niri"]
+needs = ["mise"]
+notes = ["log out and back in once so the session picks up the mise PATH"]

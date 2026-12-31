@@ -1,0 +1,8 @@
+name: Open with
+options:
+  - name: nvim-octo
+    description: gh PR — open in Neovim Octo editor
+    run: env NVIM_APPNAME=nvim-octo nvim -c "Octo pr edit {pr} {repo}"
+  - name: tuicr
+    description: gh PR — open in tuicr TUI
+    run: tuicr pr {repo}#{pr}

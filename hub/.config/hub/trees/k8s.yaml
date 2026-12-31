@@ -1,0 +1,141 @@
+name: Kubernetes
+options:
+  - name: namespace
+    next:
+      name: Ns
+      capture:
+        key: ns
+        command: kubectl --context {context} get ns --no-headers | awk '{print $1"  ("$2")\t"$1}'
+      next:
+        name: Ns
+        options:
+          - name: pods
+            description: kubectl get pods in namespace
+            run: kubectl --context {context} get pods -n {ns}
+          - name: deployments
+            description: kubectl get deployments in namespace
+            run: kubectl --context {context} get deployments -n {ns}
+          - name: services
+            description: kubectl get services in namespace
+            run: kubectl --context {context} get services -n {ns}
+          - name: events
+            description: kubectl get events by time
+            run: kubectl --context {context} get events -n {ns} --sort-by=.lastTimestamp
+          - name: pick a pod
+            next:
+              name: Pod
+              capture:
+                key: pod
+                command: kubectl --context {context} get pods -n {ns} --no-headers -o custom-columns='NAME:.metadata.name,STATUS:.status.phase' | awk '{print $1" ("$2")\t"$1}'
+              next:
+                name: Pod
+                options:
+                  - name: describe
+                    description: kubectl describe pod
+                    run: kubectl --context {context} describe pod -n {ns} {pod}
+                  - name: logs (tail 100)
+                    description: kubectl logs pod tail 100
+                    run: kubectl --context {context} logs --tail 100 -n {ns} {pod}
+                  - name: logs (follow)
+                    description: kubectl logs -f pod follow
+                    run: kubectl --context {context} logs -f --tail 100 -n {ns} {pod}
+                  - name: shell (sh)
+                    description: kubectl exec sh shell in pod
+                    run: kubectl --context {context} exec -it -n {ns} {pod} -- sh
+                  - name: shell (bash)
+                    description: kubectl exec bash shell in pod
+                    run: kubectl --context {context} exec -it -n {ns} {pod} -- bash
+                  - name: shell (ash)
+                    description: kubectl exec ash shell in pod
+                    run: kubectl --context {context} exec -it -n {ns} {pod} -- ash
+                  - name: shell (zsh)
+                    description: kubectl exec zsh shell in pod
+                    run: kubectl --context {context} exec -it -n {ns} {pod} -- zsh
+                  - name: env vars
+                    description: kubectl exec pod print env vars
+                    run: kubectl --context {context} exec -n {ns} {pod} -- env
+                  - name: port forward
+                    next:
+                      name: Ports
+                      capture:
+                        key: ports
+                        input: true
+                        placeholder: 8080:8080
+                      next:
+                        name: Ports
+                        options:
+                          - name: forward
+                            description: kubectl port-forward to pod
+                            run: kubectl --context {context} port-forward -n {ns} {pod} {ports}
+                  - name: delete
+                    description: kubectl delete pod
+                    run: kubectl --context {context} delete pod -n {ns} {pod}
+          - name: pick a deployment
+            next:
+              name: Deployment
+              capture:
+                key: deployment
+                command: kubectl --context {context} get deployments -n {ns} --no-headers | awk '{print $1" ("$2" ready)\t"$1}'
+              next:
+                name: Deployment
+                options:
+                  - name: describe
+                    description: kubectl describe deployment
+                    run: kubectl --context {context} describe deployment -n {ns} {deployment}
+                  - name: scale
+                    next:
+                      name: Replicas
+                      capture:
+                        key: replicas
+                        input: true
+                        placeholder: "2"
+                        validate: ^\d+$
+                      next:
+                        name: Replicas
+                        options:
+                          - name: scale
+                            description: kubectl scale deployment replicas
+                            run: kubectl --context {context} scale deployment -n {ns} {deployment} --replicas={replicas}
+                  - name: rollout status
+                    description: kubectl rollout status deployment
+                    run: kubectl --context {context} rollout status deployment -n {ns} {deployment}
+                  - name: rollout history
+                    description: kubectl rollout history deployment
+                    run: kubectl --context {context} rollout history deployment -n {ns} {deployment}
+                  - name: rollout undo
+                    description: kubectl rollout undo deployment
+                    run: kubectl --context {context} rollout undo deployment -n {ns} {deployment}
+          - name: pick a service
+            next:
+              name: Service
+              capture:
+                key: service
+                command: kubectl --context {context} get services -n {ns} --no-headers | awk '{print $1" ("$2")\t"$1}'
+              next:
+                name: Service
+                options:
+                  - name: describe
+                    description: kubectl describe service
+                    run: kubectl --context {context} describe service -n {ns} {service}
+  - name: nodes
+    next:
+      name: nodes
+      options:
+        - name: list
+          description: kubectl get nodes (wide)
+          run: kubectl --context {context} get nodes -o wide
+        - name: top
+          description: kubectl top nodes resource usage
+          run: kubectl --context {context} top nodes
+        - name: describe
+          next:
+            name: Node
+            capture:
+              key: node
+              command: kubectl --context {context} get nodes --no-headers | awk '{print $1" ("$2")\t"$1}'
+            next:
+              name: Node
+              options:
+                - name: describe
+                  description: kubectl describe node
+                  run: kubectl --context {context} describe node {node}

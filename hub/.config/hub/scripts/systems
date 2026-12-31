@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""Set up this machine from the dotfiles, and check it stays that way.
+
+  systems setup [PROFILE]  choose what this machine has (a profile from
+                           systems.toml, or "keep"), then set it all up
+  systems check [COMP...]  is everything chosen in place and running? exit 1 if not
+  systems fix              set up whatever check says is missing
+  systems add COMP...      add components and set them up
+  systems remove COMP...   unstow and disable them (cloned folders are kept)
+  systems run UNIT         run a unit's job now (a timer runs its service)
+  systems logs UNIT        its journal in a pager (a timer shows its service's)
+
+  For hub captures ("<display><TAB><value>"): components, profiles, units
+
+Add -n to setup, fix, add or remove to print what would happen instead.
+
+What a component is (packages to stow, setup steps, repos, units) lives in
+systems.toml at the top of the dotfiles. What this machine chose lives in
+~/.config/systems/components; until that exists, the choice is guessed from what
+is already stowed, cloned and linked, so check works on a machine set up by hand.
+On a new machine, run it from the clone as ./setup (hub isn't installed yet).
+"""
+
+import inspect
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+try:
+    import tomllib
+except ImportError:
+    sys.exit("systems needs python >= 3.11 (for tomllib)")
+from pathlib import Path
+
+HOME = Path.home()
+DOTFILES = Path(__file__).resolve().parents[4]  # <dotfiles>/hub/.config/hub/scripts/systems
+MANIFEST = DOTFILES / "systems.toml"
+CHOICE = HOME / ".config/systems/components"
+UNIT_DIR = HOME / ".config/systemd/user"
+WRITTEN_DIRS = (".config/systemd/user", ".config/mise/conf.d", ".local/bin", ".local/share")
+STOW_IGNORED =("README", "LICENSE", "COPYING", ".gitignore", ".stow-local-ignore")
+DRY = False
+
+GREEN, RED, DIM, OFF = ("\033[32m", "\033[31m", "\033[2m", "\033[0m") if sys.stdout.isatty() else ("",) * 4
+
+
+# ── the manifest and this machine's choice ───────────────────────────────────
+
+def manifest():
+    data = tomllib.loads(MANIFEST.read_text())
+    always, profiles = data.pop("always", []), data.pop("profiles", {})
+    return data, profiles, always
+
+
+COMPONENTS, PROFILES, ALWAYS = manifest()
+
+
+def resolve(names):
+    """`names` plus everything they need, dependencies first."""
+    order, seen = [], set()
+
+    def visit(name, chain=()):
+        if name not in COMPONENTS:
+            sys.exit(f"unknown component: {name} (see systems.toml)")
+        if name in chain:
+            sys.exit("needs loop: " + " → ".join((*chain, name)))
+        if name in seen:
+            return
+        for dep in COMPONENTS[name].get("needs", []):
+            visit(dep, (*chain, name))
+        seen.add(name)
+        order.append(name)
+
+    for name in [*ALWAYS, *names]:
+        visit(name)
+    return order
+
+
+def saved_choice():
+    try:
+        return [line.strip() for line in CHOICE.read_text().splitlines() if line.strip() and not line.startswith("#")]
+    except FileNotFoundError:
+        return None
+
+
+def guessed_choice():
+    """Components whose packages, repos and units are all already here."""
+    def present(spec):
+        things = [*(stowed(p) for p in spec.get("stow", [])),
+                  *(cloned(c) for c in spec.get("clone", [])),
+                  *((UNIT_DIR / u).exists() and systemctl("is-enabled", u).returncode == 0
+                    for u in spec.get("enable", []))]
+        return things and all(things)
+    return [name for name, spec in COMPONENTS.items() if present(spec)]
+
+
+def chosen():
+    choice = saved_choice()
+    return resolve(guessed_choice() if choice is None else choice)
+
+
+def save_choice(names):
+    top = [n for n in dict.fromkeys(names) if n not in ALWAYS]
+    print(f"{DIM}choice: {' '.join(top) or '(base only)'}{OFF}")
+    if not DRY:
+        CHOICE.parent.mkdir(parents=True, exist_ok=True)
+        CHOICE.write_text("# written by `systems`; edit with systems add/remove or setup\n" + "\n".join(top) + "\n")
+
+
+# ── what's on disk ───────────────────────────────────────────────────────────
+
+def package_files(pkg):
+    out = subprocess.run(["git", "-C", str(DOTFILES), "ls-files", "-z", pkg], capture_output=True, text=True).stdout
+    files = [Path(f) for f in out.split("\0") if f]
+    return [f for f in files if not f.name.startswith(STOW_IGNORED)]
+
+
+def stowed(pkg):
+    files = package_files(pkg)
+    return bool(files) and all(
+        (HOME / Path(*f.parts[1:])).resolve() == (DOTFILES / f).resolve() for f in files
+    )
+
+
+def clone_path(clone):
+    return Path(os.path.expanduser(clone["to"]))
+
+
+def cloned(clone):
+    return (clone_path(clone) / ".git").is_dir()
+
+
+def step_done(step):
+    try:
+        return subprocess.run(step["check"], shell=True, capture_output=True, timeout=20).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+# ── systemd ──────────────────────────────────────────────────────────────────
+
+PROPS = ["Description", "ActiveState", "SubState", "UnitFileState", "Result", "Triggers",
+         "ExecMainStartTimestampMonotonic", "ActiveEnterTimestampMonotonic"]
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], text=True, capture_output=True)
+
+
+def have_systemd():
+    try:
+        return systemctl("is-system-running").returncode in (0, 1)  # 1: degraded, still usable
+    except FileNotFoundError:
+        return False
+
+
+def show(unit):
+    out = systemctl("show", unit, *(f"-p{p}" for p in PROPS)).stdout
+    return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+
+
+def job_unit(name):
+    """The unit that does the work: a timer's service, else the unit itself."""
+    if name.endswith(".timer"):
+        triggers = show(name).get("Triggers", "").split()
+        return triggers[0] if triggers else name.removesuffix(".timer") + ".service"
+    return name
+
+
+def ago(monotonic_usec, suffix=" ago"):
+    secs = time.clock_gettime(time.CLOCK_MONOTONIC) - int(monotonic_usec) / 1e6
+    for size, label in ((86400, "d"), (3600, "h"), (60, "m")):
+        if secs >= size:
+            return f"{int(secs // size)}{label}{suffix}"
+    return f"{int(secs)}s{suffix}"
+
+
+def unit_state(name):
+    """(problem, detail): problem is "" when the unit is fine."""
+    if not (UNIT_DIR / name).exists():
+        return "not linked (its package isn't stowed)", ""
+    p = show(name)
+    job = show(p["Triggers"].split()[0]) if name.endswith(".timer") and p.get("Triggers") else p
+    if p.get("UnitFileState") not in ("enabled", "static", "linked"):
+        problem = "not enabled"
+    elif "failed" in (p.get("ActiveState"), job.get("ActiveState")):
+        problem = "failed"
+    elif p.get("ActiveState") not in ("active", "activating", "reloading"):
+        problem = "not running"
+    elif job.get("Result", "success") != "success":
+        problem = f"last run: {job['Result']}"
+    else:
+        problem = ""
+    if name.endswith(".timer"):
+        started = job.get("ExecMainStartTimestampMonotonic", "0")
+        detail = f"last ran {ago(started)}" if started != "0" else "hasn't run yet"
+    else:
+        since = p.get("ActiveEnterTimestampMonotonic", "0")
+        detail = f"{p.get('SubState', '')} for {ago(since, suffix='')}" if since != "0" else ""
+    return problem, detail
+
+
+# ── check ────────────────────────────────────────────────────────────────────
+
+def problems(name):
+    """Every way component `name` isn't set up, as short lines."""
+    spec, found = COMPONENTS[name], []
+    found += [f"{p}: not stowed" for p in spec.get("stow", []) if not stowed(p)]
+    found += [f"{s['name']}: not done" for s in spec.get("steps", []) if not step_done(s)]
+    found += [f"{c['to']}: not cloned" for c in spec.get("clone", []) if not cloned(c)]
+    if spec.get("enable"):
+        if not have_systemd():
+            found.append("systemd user manager not available here")
+        else:
+            for unit in spec["enable"]:
+                problem, _ = unit_state(unit)
+                if problem:
+                    found.append(f"{unit}: {problem}")
+    return found
+
+
+def cmd_check(*names):
+    comps = resolve(names) if names else chosen()
+    if saved_choice() is None and not names:
+        print(f"{DIM}(no saved choice yet; checking what's already here. Save it with: systems setup keep){OFF}")
+    width = max(len(n) for n in comps)
+    bad = 0
+    for name in comps:
+        found = problems(name)
+        bad += bool(found)
+        mark = f"{RED}✗{OFF}" if found else f"{GREEN}✓{OFF}"
+        extra = ""
+        if not found and COMPONENTS[name].get("enable") and have_systemd():
+            extra = "  " + DIM + ", ".join(unit_state(u)[1] for u in COMPONENTS[name]["enable"]) + OFF
+        print(f"{mark} {name:<{width}}  {COMPONENTS[name].get('description', '')}{extra}")
+        for line in found:
+            print(f"    {RED}{line}{OFF}")
+    if bad:
+        print(f"\n{bad} need attention. Fix: hub a systems-fix  (or: systems fix)")
+    return 1 if bad else 0
+
+
+# ── apply ────────────────────────────────────────────────────────────────────
+
+def sh(command, quiet=False):
+    """Run in the user's terminal (or just print it with -n)."""
+    print(f"  $ {command}")
+    if DRY:
+        return True
+    return subprocess.run(command, shell=True, capture_output=quiet).returncode == 0
+
+
+def stow(pkg, delete=False):
+    flag = "-D" if delete else ""
+    base = f"stow -d {shlex.quote(str(DOTFILES))} -t {shlex.quote(str(HOME))}"
+    if not delete:
+        trial = subprocess.run(f"{base} -n {pkg}", shell=True, capture_output=True, text=True)
+        if trial.returncode:
+            print(f"  {RED}can't stow {pkg}: something is already there.{OFF} Move it aside (e.g. x -> x.pre-stow) and run again:")
+            print("    " + trial.stderr.strip().replace("\n", "\n    "))
+            return False
+    return sh(f"{base} {flag} {pkg}".replace("  ", " "))
+
+
+def apply(comps, notes=False):
+    """Set up `comps` (dependency order): stows, then steps, clones, units."""
+    ok = True
+    print("── stow")
+    if not DRY:
+        # Folders programs write into stay real: stow would otherwise link the
+        # whole folder into the one package that has it (~/.config/systemd ->
+        # nvim-notes), and `systemctl enable` would then write into the repo.
+        for d in WRITTEN_DIRS:
+            (HOME / d).mkdir(parents=True, exist_ok=True)
+    linked = False
+    for pkg in dict.fromkeys(p for c in comps for p in COMPONENTS[c].get("stow", [])):
+        if not stowed(pkg):
+            linked = True
+            ok = stow(pkg) and ok
+    units = [u for c in comps for u in COMPONENTS[c].get("enable", [])]
+    systemd = bool(units) and have_systemd()
+    if systemd and linked:  # newly linked units
+        sh("systemctl --user daemon-reload", quiet=True)
+    for name in comps:
+        spec = COMPONENTS[name]
+        steps = [s for s in spec.get("steps", []) if not step_done(s)]
+        clones = [c for c in spec.get("clone", []) if not cloned(c)]
+        units = [u for u in spec.get("enable", []) if not systemd or unit_state(u)[0]]
+        if not (steps or clones or units):
+            continue
+        print(f"── {name}")
+        for step in steps:
+            print(f"  {step['name']}:")
+            sh(step["run"])
+            if not DRY and not step_done(step):
+                print(f"  {RED}{step['name']}: still not done{OFF}")
+                ok = False
+        for clone in clones:
+            path = clone_path(clone)
+            if path.exists():
+                print(f"  {RED}{clone['to']} exists but isn't a git repo; leaving it alone{OFF}")
+                ok = False
+                continue
+            ok = sh(f"gh repo clone {clone['repo']} {shlex.quote(str(path))}") and ok
+        for unit in units:
+            if not systemd:
+                print(f"  {unit}: skipped, no systemd user manager here")
+                continue
+            problem, _ = unit_state(unit)
+            if problem == "not enabled" or (DRY and problem.startswith("not linked")):
+                ok = sh(f"systemctl --user enable --now {unit}", quiet=True) and ok
+            elif problem:
+                sh(f"systemctl --user reset-failed {unit} {job_unit(unit)}", quiet=True)
+                ok = sh(f"systemctl --user restart {unit}", quiet=True) and ok
+                if unit.endswith(".timer"):  # a timer is fixed once its job succeeds
+                    ok = sh(f"systemctl --user start {job_unit(unit)}", quiet=True) and ok
+    if notes:
+        todo = [(c, n) for c in comps for n in COMPONENTS[c].get("notes", [])]
+        if todo:
+            print("\n── left for you")
+            for name, note in todo:
+                print(f"  {name}: {note}")
+    if DRY:
+        return 0
+    print()
+    return cmd_check() or (0 if ok else 1)
+
+
+def unapply(dropped, keep):
+    """Undo what `dropped` set up, except what a kept component still uses."""
+    kept_pkgs = {p for c in keep for p in COMPONENTS[c].get("stow", [])}
+    for name in reversed(dropped):
+        spec = COMPONENTS[name]
+        print(f"── {name}")
+        if have_systemd():
+            for unit in spec.get("enable", []):
+                if (UNIT_DIR / unit).exists():
+                    sh(f"systemctl --user disable --now {unit}", quiet=True)
+        for pkg in spec.get("stow", []):
+            if pkg not in kept_pkgs and stowed(pkg):
+                stow(pkg, delete=True)
+        for clone in spec.get("clone", []):
+            if cloned(clone):
+                print(f"  {clone['to']} kept; delete it yourself if you want it gone")
+
+
+# ── commands ─────────────────────────────────────────────────────────────────
+
+def cmd_setup(profile=None):
+    current = [n for n in chosen() if n not in ALWAYS]
+    if profile is None:
+        if not sys.stdin.isatty():
+            sys.exit("usage: systems setup PROFILE|keep")
+        print("Profiles:")
+        for name, comps in PROFILES.items():
+            print(f"  {name:<8} {' '.join(comps)}")
+        print(f"  {'keep':<8} {' '.join(current) or '(nothing yet)'}  ← {'saved' if saved_choice() is not None else 'guessed from this machine'}")
+        print("Or type component names. Components:", " ".join(n for n in COMPONENTS if n not in ALWAYS))
+        profile = input("setup> ").strip() or "keep"
+    if profile == "keep":
+        names = current
+    elif profile in PROFILES:
+        names = PROFILES[profile]
+    else:
+        names = profile.split()
+    comps = resolve(names)
+    save_choice(names)
+    return apply(comps, notes=True)
+
+
+def cmd_fix():
+    return apply(chosen())
+
+
+def cmd_add(*names):
+    if not names:
+        sys.exit("usage: systems add COMP...")
+    top = [n for n in chosen() if n not in ALWAYS]
+    resolve(names)  # unknown names fail before anything is written
+    save_choice([*top, *names])
+    return apply(resolve([*top, *names]), notes=True)
+
+
+def cmd_remove(*names):
+    if not names:
+        sys.exit("usage: systems remove COMP...")
+    old = chosen()
+    for name in names:
+        if name in ALWAYS:
+            sys.exit(f"{name} is on every machine; it can't be removed")
+        if name not in old:
+            sys.exit(f"{name} isn't chosen on this machine")
+    top = [n for n in old if n not in ALWAYS and n not in names]
+    keep = resolve(top)
+    if still := [n for n in names if n in keep]:
+        users = {n: [c for c in top if n in resolve([c])] for n in still}
+        sys.exit("still needed: " + "; ".join(f"{n} by {', '.join(u)}" for n, u in users.items()))
+    save_choice(top)
+    unapply([c for c in old if c not in keep], keep)
+    return 0
+
+
+def cmd_components():
+    comps = chosen()
+    for name, spec in COMPONENTS.items():
+        mark = ("✗" if problems(name) else "✓") if name in comps else "·"
+        print(f"{mark} {name}  {spec.get('description', '')}\t{name}")
+    return 0
+
+
+def cmd_profiles():
+    print(f"keep: what this machine has now\tkeep")
+    for name, comps in PROFILES.items():
+        print(f"{name}: {' '.join(comps)}\t{name}")
+    return 0
+
+
+def cmd_units():
+    if not have_systemd():
+        return 0
+    for unit in dict.fromkeys(u for c in chosen() for u in COMPONENTS[c].get("enable", [])):
+        problem, detail = unit_state(unit)
+        print(f"{'✗' if problem else '✓'} {unit}  ({problem or detail})\t{unit}")
+    return 0
+
+
+def cmd_run(name):
+    job = job_unit(name)
+    print(f"starting {job} …")
+    r = systemctl("start", job)  # blocks until a oneshot finishes
+    print(r.stderr.strip() or f"{job}: {show(job).get('Result', '?')}")
+    return r.returncode
+
+
+def cmd_logs(name):
+    os.execvp("journalctl", ["journalctl", "--user", "-u", job_unit(name), "-e", "-n", "200"])
+
+
+COMMANDS = {
+    "setup": cmd_setup, "check": cmd_check, "fix": cmd_fix, "add": cmd_add, "remove": cmd_remove,
+    "components": cmd_components, "profiles": cmd_profiles, "units": cmd_units,
+    "run": cmd_run, "logs": cmd_logs,
+}
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)
+    # Before mise is on the login PATH (a new machine), its tools are still found.
+    os.environ["PATH"] = os.pathsep.join([str(HOME / ".local/share/mise/shims"), str(HOME / ".local/bin"), os.environ.get("PATH", "")])
+    args = sys.argv[1:]
+    if "-n" in args:
+        args.remove("-n")
+        DRY = True
+    args = args or ["setup" if Path(sys.argv[0]).name == "setup" else "check"]  # ./setup in the clone
+    if args[0] in ("help", "-h", "--help"):
+        print(__doc__)
+        sys.exit(0)
+    command = COMMANDS.get(args[0])
+    if command is None:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    try:
+        inspect.signature(command).bind(*args[1:])
+    except TypeError:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    sys.exit(command(*args[1:]))

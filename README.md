@@ -4,29 +4,44 @@ Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/) an
 
 ## Quick Start
 
-Two profiles share this repo: **every machine** (incl. Ubuntu at work) stows
-the shared packages; the **niri laptop** also stows `niri`.
-
 ```bash
-# 1. OS packages (the only things not installed by mise)
+# 1. OS packages (the only things not installed by mise; python3 >= 3.11)
 sudo pacman -S stow fish ghostty fisher             # CachyOS / Arch
 # sudo apt install stow fish                        # Ubuntu (+ ghostty, fisher per their docs)
 
 # 2. Install mise
 curl https://mise.run | sh
 
-# 3. Clone
+# 3. Clone, then set up
 git clone git@github.com:mkhabelaj/dotfiles.git ~/dotfiles && cd ~/dotfiles
-
-# 4. Stow -- move any existing ~/.config/<pkg> aside first (mv x x.pre-stow)
-stow nvim nvim-octo nvim-notes tmux herdr ghostty fish mise hub visidata
-stow niri                  # niri laptop only
-stow icloud                # personal machines: iCloud Drive at ~/iCloud
-
-# 5. Tools + prompt
-mise install
-fisher install pure-fish/pure
+./setup
 ```
+
+`./setup` asks what this machine has: a profile (`laptop`, `work`) or a list of
+components, then stows, runs `mise install`, installs the fish prompt, walks
+you through `gh auth login` (and `rclone config` for iCloud), clones the vaults
+you picked and enables their units. Add `-n` to see the plan first. If a config
+is already there (`~/.config/nvim`, say) it stops and tells you; move it aside
+(`mv x x.pre-stow`) and run it again. It ends with the few things only you can
+do (first launch of `nvn`/`nvo`).
+
+### Keeping it working: `systems`
+
+Components, profiles and every setup step live in [`systems.toml`](systems.toml);
+what this machine chose is saved in `~/.config/systems/components`. After setup,
+the same script runs from hub:
+
+| | |
+|---|---|
+| `hub a systems` | is everything chosen stowed, set up, cloned and running? |
+| `hub a systems-fix` | set up whatever that says is missing |
+| `hub a setup` | pick a profile again (with a preview) |
+| hub › systems › components | check, add or remove one (e.g. add `notes-personal`, remove `icloud`) |
+| hub › systems › units | status, logs, run now, restart for the units it enabled |
+
+Outside hub it's `~/.config/hub/scripts/systems` (`systems help` lists the
+commands). Adding a background job means a systemd user unit in its package and an
+`enable` line in `systems.toml`; the checks pick it up from there.
 
 ## Stow Packages
 
@@ -128,13 +143,14 @@ so a passphrase-protected SSH key doesn't block it. If GitHub has a
 conflicting edit, the pull is aborted, your work stays committed locally,
 auto-sync pauses for that vault, and a desktop notification says so; resolve
 it with `git pull --rebase` in the vault, fix, then `nvn-sync sync`. A vault
-that keeps failing for an hour (offline, push rejected) also notifies. Enable
-the timer once per machine after stowing (it sets its own PATH, so it works
-without the niri profile, e.g. on WSL with systemd enabled):
+that keeps failing for an hour (offline, push rejected) also notifies. The
+`notes-sync` component enables the timer (`systems add notes-sync`); it sets
+its own PATH, so it works without the niri profile, e.g. on WSL with systemd
+enabled. Which vaults a machine has is the `notes-personal` / `notes-work`
+components:
 
 ```bash
-systemctl --user enable --now nvn-sync.timer
-journalctl --user -u nvn-sync   # what each run did
+journalctl --user -u nvn-sync   # what each run did (or hub › systems › units › logs)
 ```
 
 Under the hood, `nvn-run [action]` opens nvn straight into `:Notes <action>`
@@ -190,13 +206,14 @@ whole folder tree is browsable; a file downloads when opened and stays cached
 seconds after saving; deletes go to iCloud's Recently Deleted. Changes from the
 phone show up within a minute.
 
-One-time setup (needs "Access iCloud Data on the Web" on and Advanced Data
-Protection off on the Apple ID):
+One-time setup is the `icloud` component (`systems add icloud`): it stows the
+package, runs `rclone config` for you to answer (needs "Access iCloud Data on
+the Web" on and Advanced Data Protection off on the Apple ID) and enables the
+mount:
 
 ```bash
 rclone config                       # n -> name: icloud-drive, storage: iclouddrive,
                                     # service: drive, client ID: blank, 2FA from the iPhone
-systemctl --user enable --now icloud-mount
 ```
 
 Apple's session expires every so often; the mount stops and a notification
