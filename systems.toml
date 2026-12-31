@@ -16,7 +16,7 @@
 #
 # What this machine chose lives outside the repo, in ~/.config/systems/components.
 
-always = ["mise", "hub"]  # every machine, whatever it chose
+always = ["mise", "gh-auth", "tools", "hub"]  # every machine, whatever it chose
 
 # What setup needs from the OS. Installing OS packages is the one thing that
 # differs per distro, so setup doesn't: it checks these commands, prints the
@@ -41,23 +41,33 @@ minimal = ["fish", "nvim", "tmux"]                    # a server or a box you ss
 # ── shared base ──────────────────────────────────────────────────────────────
 
 [mise]
-description = "mise and every tool it installs"
+description = "mise, and gh from it"
 stow = ["mise"]
 steps = [
-  { name = "mise tools installed", check = 'test -z "$(mise ls --missing 2>/dev/null)"', run = "mise install" },
+  { name = "gh installed", check = "command -v gh", run = "mise install gh" },
 ]
 
-[hub]
-description = "hub workflow menus (this script lives here)"
-stow = ["hub"]
-needs = ["mise"]
-
+# Before the rest of the tools: hub's repo is private, so mise needs a GitHub
+# token to download it.
 [gh-auth]
 description = "GitHub CLI logged in"
 needs = ["mise"]
 steps = [
   { name = "gh logged in", check = "gh auth token >/dev/null", run = "gh auth login" },
 ]
+
+[tools]
+description = "every tool in the mise config"
+needs = ["mise", "gh-auth"]
+steps = [
+  # mise doesn't find gh's token by itself when gh keeps it in the keyring.
+  { name = "mise tools installed", check = 'test -z "$(mise ls --missing 2>/dev/null)"', run = 'GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}" mise install' },
+]
+
+[hub]
+description = "hub workflow menus (this script lives here)"
+stow = ["hub"]
+needs = ["tools"]
 
 # ── shell, editors, terminals ────────────────────────────────────────────────
 
