@@ -3,8 +3,10 @@
 # A component is a piece you choose per machine. Each can:
 #   stow   = dotfiles packages it links into ~
 #   needs  = components it depends on (added with it, set up before it)
-#   steps  = one-time setup: `check` exits 0 when done; otherwise `run` runs in
-#            your terminal (logins and prompts are yours to answer)
+#   steps  = setup and health: `check` exits 0 when fine; otherwise `run` runs in
+#            your terminal (logins and prompts are yours to answer). A step with
+#            no `run` is only yours to fix: setup prints its `hint`. With
+#            report = true, the check's output is shown as what's wrong
 #   clone  = GitHub repos it clones (gh repo clone), "repo" -> "to"
 #   enable = systemd user units it turns on (they come from its stow packages)
 #   notes  = things only you can do; printed after setup
@@ -16,9 +18,8 @@ always = ["mise", "hub"]  # every machine, whatever it chose
 
 [profiles]
 laptop = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "ghostty", "visidata",
-          "notes-personal", "notes-work", "notes-sync", "icloud", "niri"]
-work   = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "visidata",
-          "notes-work", "notes-sync"]
+          "notes-personal", "notes-work", "icloud", "niri"]
+work   = ["fish", "nvim", "nvim-octo", "tmux", "herdr", "visidata", "notes-work"]
 
 # ── shared base ──────────────────────────────────────────────────────────────
 
@@ -88,15 +89,25 @@ stow = ["nvim-notes"]
 needs = ["mise"]
 notes = ["launch nvn once in a terminal to install plugins (the prompt can't be answered headlessly), then run :Themify install"]
 
+# A vault isn't set up until it syncs: each needs notes-sync, and its step
+# reports what keeps auto-sync from working (a conflict, an unfinished rebase,
+# no upstream, failing for 20 minutes). Those need you, so there's no `run`.
+
 [notes-personal]
-description = "personal vault at ~/vault"
-needs = ["notes", "gh-auth"]
+description = "personal vault at ~/vault, kept in sync"
+needs = ["notes", "gh-auth", "notes-sync"]
 clone = [{ repo = "mkhabelaj/vault", to = "~/vault" }]
+steps = [
+  { name = "vault syncing", check = "~/.config/nvim-notes/nvn-sync check vault", report = true, hint = "nvn-sync files shows what's unsynced" },
+]
 
 [notes-work]
-description = "work vault at ~/work-vault"
-needs = ["notes", "gh-auth"]
+description = "work vault at ~/work-vault, kept in sync"
+needs = ["notes", "gh-auth", "notes-sync"]
 clone = [{ repo = "mkhabelaj/work-vault", to = "~/work-vault" }]
+steps = [
+  { name = "vault syncing", check = "~/.config/nvim-notes/nvn-sync check work-vault", report = true, hint = "nvn-sync files shows what's unsynced" },
+]
 
 [notes-sync]
 description = "sync the vaults cloned on this machine with GitHub every 10 minutes"

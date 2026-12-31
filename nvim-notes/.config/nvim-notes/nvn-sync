@@ -6,6 +6,13 @@
                     is synced, so the widget hides.
   nvn-sync files    full list of unsynced files, for a terminal
   nvn-sync sync     commit local changes, pull --rebase, push (both vaults)
+  nvn-sync check [VAULT...]
+                    is auto-sync able to keep these vaults (default: all
+                    cloned) in sync? One line per problem, exit 1 if any:
+                    paused by a conflict, a rebase or merge left unfinished,
+                    no upstream branch, or failing for CHECK_FAILING_AFTER.
+                    Unsaved edits aren't a problem: the next sync takes them.
+                    Local state only, no network (dotfiles `systems check`)
   nvn-sync auto     the same, unattended (systemd timer, quitting nvn): a pull
                     that doesn't rebase cleanly is aborted and flagged in
                     `status` instead of leaving the vault mid-rebase. A desktop
@@ -36,6 +43,7 @@ MAX_FILES = 12  # files listed per vault in the tooltip
 STATE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "nvn-sync"
 ICON = ""
 FAIL_NOTIFY_AFTER = 3600  # seconds of failed auto-syncs before notifying
+CHECK_FAILING_AFTER = 1200  # seconds of failed auto-syncs before `check` reports it (two timer runs)
 
 
 def git(repo, *args, remote=False, capture=True, timeout=None):
@@ -227,6 +235,33 @@ def cmd_files():
     return 0
 
 
+def health(repo):
+    """Why auto-sync can't keep `repo` in sync, as short lines; [] when it can."""
+    found = []
+    if conflict_stamp(repo).exists():
+        found.append(f"auto-sync paused: GitHub has changes that conflict with yours; "
+                     f"run `git pull --rebase` in ~/{repo.name}, fix them, then `nvn-sync sync`")
+    if mid_operation(repo):
+        found.append(f"a rebase or merge is unfinished in ~/{repo.name}; finish it (git status) before syncing")
+    if not has_upstream(repo):
+        found.append("no upstream branch, so nothing is pushed (git push -u origin HEAD)")
+    failing = STATE / f"{repo.name}.failing"
+    if failing.exists() and time.time() - failing.stat().st_mtime >= CHECK_FAILING_AFTER:
+        minutes = int((time.time() - failing.stat().st_mtime) // 60)
+        found.append(f"auto-sync failing for {minutes}m; see journalctl --user -u nvn-sync")
+    return found
+
+
+def cmd_check(*names):
+    vaults = [v for v in active_vaults() if not names or v.name in names]
+    bad = 0
+    for repo in vaults:
+        for line in health(repo):
+            print(f"{repo.name}: {line}")
+            bad += 1
+    return 1 if bad else 0
+
+
 def sync_vault(repo, auto=False):
     print(f"── {repo.name} ──")
     if mid_operation(repo):
@@ -289,8 +324,10 @@ if __name__ == "__main__":
     # The bar's login shell may run in the C locale; line buffering keeps our
     # messages ordered with git's own output when both go to one terminal.
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    if sys.argv[1:2] == ["check"]:
+        sys.exit(cmd_check(*sys.argv[2:]))
     command = COMMANDS.get(sys.argv[1] if len(sys.argv) > 1 else "status")
     if command is None:
-        print("usage: nvn-sync [status|files|sync|auto]", file=sys.stderr)
+        print("usage: nvn-sync [status|files|sync|auto|check [VAULT...]]", file=sys.stderr)
         sys.exit(2)
     sys.exit(command())

@@ -133,11 +133,19 @@ def cloned(clone):
     return (clone_path(clone) / ".git").is_dir()
 
 
-def step_done(step):
+def step_result(step):
+    """(done, why): `why` is the check's output for steps with report = true
+    (others may print secrets, e.g. a token), else ""."""
     try:
-        return subprocess.run(step["check"], shell=True, capture_output=True, timeout=20).returncode == 0
+        r = subprocess.run(step["check"], shell=True, capture_output=True, text=True, timeout=20)
     except subprocess.TimeoutExpired:
-        return False
+        return False, "check timed out"
+    why = r.stdout.strip() if step.get("report") and r.returncode else ""
+    return r.returncode == 0, why
+
+
+def step_done(step):
+    return step_result(step)[0]
 
 
 # ── systemd ──────────────────────────────────────────────────────────────────
@@ -209,7 +217,10 @@ def problems(name):
     """Every way component `name` isn't set up, as short lines."""
     spec, found = COMPONENTS[name], []
     found += [f"{p}: not stowed" for p in spec.get("stow", []) if not stowed(p)]
-    found += [f"{s['name']}: not done" for s in spec.get("steps", []) if not step_done(s)]
+    for step in spec.get("steps", []):
+        done, why = step_result(step)
+        if not done:
+            found += why.splitlines() if why else [f"{step['name']}: not done"]
     found += [f"{c['to']}: not cloned" for c in spec.get("clone", []) if not cloned(c)]
     if spec.get("enable"):
         if not have_systemd():
@@ -294,6 +305,12 @@ def apply(comps, notes=False):
         print(f"── {name}")
         for step in steps:
             print(f"  {step['name']}:")
+            if "run" not in step:  # only you can fix it; say how
+                _, why = step_result(step)
+                for line in [*why.splitlines(), *([step["hint"]] if step.get("hint") else [])]:
+                    print(f"    {RED}{line}{OFF}")
+                ok = False
+                continue
             sh(step["run"])
             if not DRY and not step_done(step):
                 print(f"  {RED}{step['name']}: still not done{OFF}")

@@ -37,8 +37,8 @@ hub is installed, the same script runs from hub.
 | `fish` | fish config + the pure prompt (`fisher install`) |
 | `nvim`, `nvim-octo`, `tmux`, `herdr`, `ghostty`, `visidata` | that package's config |
 | `notes` | the `nvn` notes editor (`nvim-notes`); pulled in by the vault components |
-| `notes-personal` / `notes-work` | clones `~/vault` / `~/work-vault` |
-| `notes-sync` | the timer that syncs every vault cloned on this machine |
+| `notes-personal` / `notes-work` | clones `~/vault` / `~/work-vault` and keeps it syncing: brings `notes-sync`, and the check fails if that vault's auto-sync is stuck |
+| `notes-sync` | the timer that syncs every vault cloned on this machine; pulled in by the vault components |
 | `icloud` | iCloud Drive at `~/iCloud`: walks you through `rclone config`, starts the mount |
 | `niri` | niri desktop (laptop only) |
 
@@ -76,7 +76,7 @@ machine has its own).
 
 | In hub | Does |
 |---|---|
-| `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing). Changes nothing |
+| `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing, a vault whose sync is stuck). Changes nothing |
 | `hub a systems-fix` | **Fix.** Does whatever the check says is missing: stows, runs steps, re-clones a deleted vault, enables or restarts units |
 | `hub a setup` | Choose again: a profile, or `keep`, each with a **preview** |
 | systems › components | Pick one: **check** it, **add** it to this machine, **remove** it |
@@ -200,13 +200,19 @@ so a passphrase-protected SSH key doesn't block it. If GitHub has a
 conflicting edit, the pull is aborted, your work stays committed locally,
 auto-sync pauses for that vault, and a desktop notification says so; resolve
 it with `git pull --rebase` in the vault, fix, then `nvn-sync sync`. A vault
-that keeps failing for an hour (offline, push rejected) also notifies. The
-`notes-sync` component enables the timer (`systems add notes-sync`); it sets
-its own PATH, so it works without the niri profile, e.g. on WSL with systemd
-enabled. Which vaults a machine has is the `notes-personal` / `notes-work`
-components:
+that keeps failing for an hour (offline, push rejected) also notifies. Which
+vaults a machine has is the `notes-personal` / `notes-work` components; each
+brings `notes-sync`, which enables the timer. It sets its own PATH, so it works
+without the niri profile, e.g. on WSL with systemd enabled.
+
+`nvn-sync check` says whether auto-sync can keep each vault in sync, from local
+state only: paused by a conflict, a rebase or merge left unfinished, no upstream
+branch, or failing for 20 minutes. Unsaved edits don't count; the next sync takes
+them. `hub a systems` runs it for each vault, and `hub a systems-fix` prints how
+to fix it (these need you, so it doesn't try).
 
 ```bash
+nvn-sync check                  # one line per problem, exit 1 if any
 journalctl --user -u nvn-sync   # what each run did (or hub › systems › units › logs)
 ```
 
