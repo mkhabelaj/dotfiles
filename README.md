@@ -34,7 +34,7 @@ hub is installed, the same script runs from hub.
 | Component | What it sets up |
 |---|---|
 | `mise`, `gh-auth`, `tools`, `hub` | **Always included, in this order.** gh from mise, then `gh auth login`, then every mise tool, then hub. hub's repo is private, so mise needs the gh login (setup hands it gh's token). After bumping hub's version, install it with `hub a systems-fix`: a plain `mise install` has no token |
-| `fish` | fish config, fisher (installs itself if missing) and the plugins in `fish_plugins` (pure) |
+| `fish` | fish config, fisher (installs itself if missing), the plugins in `fish_plugins` (pure), and fish as your login shell (`chsh`, asks your password) so new terminals load this config |
 | `nvim`, `nvim-octo`, `tmux`, `herdr`, `ghostty`, `visidata` | that package's config |
 | `notes` | the `nvn` notes editor (`nvim-notes`); pulled in by the vault components |
 | `notes-personal` / `notes-work` | clones `~/vault` / `~/work-vault` and keeps it syncing: brings `notes-sync`, and the check fails if that vault's auto-sync is stuck |

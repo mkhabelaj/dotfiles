@@ -81,6 +81,10 @@ steps = [
   # fisher installs itself: fetched once if missing, then `fisher update`
   # installs everything in fish_plugins (fisher and pure), on any distro.
   { name = "fisher + pure prompt", check = "fish -c 'fisher list' | grep -qx pure-fish/pure", run = "fish -c 'type -q fisher; or curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source; and fisher update'" },
+  # New terminals start the login shell; distros default to bash, which never
+  # loads this config (no mise tools, no fzf keys). chsh asks for your password.
+  # Compared by name: /bin/fish and /usr/bin/fish are the same on merged-/usr systems.
+  { name = "fish is your login shell", check = 'test "$(basename "$(getent passwd "$USER" | cut -d: -f7)")" = fish', run = 'chsh -s "$(command -v fish)"' },
 ]
 
 [nvim]
