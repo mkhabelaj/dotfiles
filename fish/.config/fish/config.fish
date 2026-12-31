@@ -9,7 +9,10 @@
 # and leaked __MISE_* state makes shims strip /usr/bin from PATH. Non-interactive
 # shells get tools via the shims on PATH (environment.d).
 if status is-interactive
-    mise activate fish | source
+    # mise's installer puts it in ~/.local/bin, which only the niri session
+    # adds to PATH; elsewhere (Ubuntu, WSL) fish wouldn't find mise at all.
+    fish_add_path -g ~/.local/bin
+    type -q mise; and mise activate fish | source
 end
 set -gx TMUX_CONFIG ~/.config/tmux/tmux.conf
 alias s='sesh connect (sesh list -i | gum filter --limit 1 --placeholder "Pick a sesh" --prompt="⚡")'
