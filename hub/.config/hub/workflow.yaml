@@ -46,6 +46,16 @@ options:
                 - name: remove
                   description: unstow and disable it (cloned folders are kept)
                   run: ~/.config/hub/scripts/systems remove {component}
+        - name: remove all
+          next:
+            name: remove all
+            options:
+              - name: preview
+                description: print what remove all would do
+                run: ~/.config/hub/scripts/systems remove all -n
+              - name: remove all
+                description: unstow and disable everything but mise and hub (asks first)
+                run: ~/.config/hub/scripts/systems remove all
         - name: units
           next:
             name: Unit

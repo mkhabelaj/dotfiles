@@ -7,6 +7,7 @@
   systems fix              set up whatever check says is missing
   systems add COMP...      add components and set them up
   systems remove COMP...   unstow and disable them (cloned folders are kept)
+  systems remove all       everything but mise and hub (asks first)
   systems run UNIT         run a unit's job now (a timer runs its service)
   systems logs UNIT        its journal in a pager (a timer shows its service's)
 
@@ -331,19 +332,21 @@ def apply(comps, notes=False):
 def unapply(dropped, keep):
     """Undo what `dropped` set up, except what a kept component still uses."""
     kept_pkgs = {p for c in keep for p in COMPONENTS[c].get("stow", [])}
+    systemd = have_systemd()
     for name in reversed(dropped):
         spec = COMPONENTS[name]
+        units = [u for u in spec.get("enable", []) if systemd and (UNIT_DIR / u).exists()]
+        pkgs = [p for p in spec.get("stow", []) if p not in kept_pkgs and stowed(p)]
+        clones = [c for c in spec.get("clone", []) if cloned(c)]
+        if not (units or pkgs or clones):
+            continue
         print(f"── {name}")
-        if have_systemd():
-            for unit in spec.get("enable", []):
-                if (UNIT_DIR / unit).exists():
-                    sh(f"systemctl --user disable --now {unit}", quiet=True)
-        for pkg in spec.get("stow", []):
-            if pkg not in kept_pkgs and stowed(pkg):
-                stow(pkg, delete=True)
-        for clone in spec.get("clone", []):
-            if cloned(clone):
-                print(f"  {clone['to']} kept; delete it yourself if you want it gone")
+        for unit in units:
+            sh(f"systemctl --user disable --now {unit}", quiet=True)
+        for pkg in pkgs:
+            stow(pkg, delete=True)
+        for clone in clones:
+            print(f"  {clone['to']} kept; delete it yourself if you want it gone")
 
 
 # ── commands ─────────────────────────────────────────────────────────────────
@@ -385,8 +388,18 @@ def cmd_add(*names):
 
 def cmd_remove(*names):
     if not names:
-        sys.exit("usage: systems remove COMP...")
+        sys.exit("usage: systems remove COMP...|all")
     old = chosen()
+    if names == ("all",):
+        names = tuple(n for n in old if n not in ALWAYS)
+        if not names:
+            sys.exit("nothing to remove: only the base (mise, hub) is set up")
+        if not DRY:
+            if not sys.stdin.isatty():
+                sys.exit("remove all asks first; run it in a terminal (or preview it with -n)")
+            print("Removes:", " ".join(names), f"\nKeeps: {' '.join(ALWAYS)}, cloned folders, logins and mise tools.")
+            if input("Unstow and disable all of that? [y/N] ").strip().lower() != "y":
+                return 1
     for name in names:
         if name in ALWAYS:
             sys.exit(f"{name} is on every machine; it can't be removed")
