@@ -96,10 +96,7 @@ needs = ["mise"]
 description = "Neovim PR review (nvo)"
 stow = ["nvim-octo"]
 needs = ["mise", "gh-auth", "fish"]  # the nvo command is a fish function
-steps = [
-  { name = "nvo plugins downloaded", check = "~/.config/hub/scripts/systems pack nvim-octo nvo", report = true },
-]
-notes = ["launch nvo once in a terminal to install plugins, then run :Themify install"]
+notes = ["open nvo once: it installs its plugins by itself, then run :Themify install"]
 
 [tmux]
 description = "tmux"
@@ -126,13 +123,7 @@ needs = ["mise"]
 description = "nvn writing setup (Neovim notes instance)"
 stow = ["nvim-notes"]
 needs = ["mise", "fish"]  # the nvn command is a fish function
-# vim.pack downloads the plugins on first launch; a cut-off download breaks
-# startup, so check every plugin in the lockfile is complete (only you can
-# launch it, so no `run`).
-steps = [
-  { name = "nvn plugins downloaded", check = "~/.config/hub/scripts/systems pack nvim-notes nvn", report = true },
-]
-notes = ["launch nvn once in a terminal to install plugins (the prompt can't be answered headlessly), then run :Themify install"]
+notes = ["open nvn once: it installs its plugins and parsers by itself (give it a minute), then run :Themify install"]
 
 # A vault isn't set up until it syncs: each needs notes-sync, and its step
 # reports what keeps auto-sync from working (a conflict, an unfinished rebase,

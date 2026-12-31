@@ -1,38 +1,54 @@
-vim.pack.add({
-	{ src = "https://github.com/nvim-treesitter/nvim-treesitter" },
-	{ src = "https://github.com/nvim-mini/mini.nvim" },
-	{ src = "https://github.com/MeanderingProgrammer/render-markdown.nvim" },
+-- lazy.nvim, bootstrapped like main nvim's. It installs anything missing (at
+-- the commits in lazy-lock.json) and loads it before the rest of this file
+-- runs, so a first launch or a cut-off download can't leave a require()
+-- below without its plugin. Plugins live in ~/.local/share/nvim-notes/lazy.
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not vim.uv.fs_stat(lazypath) then
+	local out = vim.fn.system({
+		"git", "clone", "--filter=blob:none", "--branch=stable", "https://github.com/folke/lazy.nvim.git", lazypath,
+	})
+	if vim.v.shell_error ~= 0 then
+		vim.api.nvim_echo({ { "Failed to clone lazy.nvim:\n", "ErrorMsg" }, { out, "WarningMsg" } }, true, {})
+		return
+	end
+end
+vim.opt.rtp:prepend(lazypath)
+
+-- Plain specs, set up imperatively below (nothing is lazy-loaded).
+require("lazy").setup({
+	{ "nvim-treesitter/nvim-treesitter", branch = "main" },
+	"nvim-mini/mini.nvim",
+	"MeanderingProgrammer/render-markdown.nvim",
 	-- epwalsh/obsidian.nvim (the originally-famous plugin) is effectively
 	-- unmaintained; obsidian-nvim/obsidian.nvim is the actively maintained
 	-- fork with an identical require("obsidian") API.
-	{ src = "https://github.com/obsidian-nvim/obsidian.nvim" },
-	{ src = "https://github.com/folke/which-key.nvim" },
-	{ src = "https://github.com/folke/snacks.nvim" },
-	{ src = "https://github.com/lmantw/themify.nvim" },
+	"obsidian-nvim/obsidian.nvim",
+	"folke/which-key.nvim",
+	"folke/snacks.nvim",
+	"lmantw/themify.nvim",
 	-- Completion engine. Pinned for reproducibility; lua fuzzy impl below
-	-- means no prebuilt binary/cargo build is needed under vim.pack.
-	{ src = "https://github.com/Saghen/blink.cmp", version = "v1.10.2" },
+	-- means no prebuilt binary/cargo build is needed.
+	{ "Saghen/blink.cmp", version = "v1.10.2" },
 	-- noice floats the `:` cmdline (nui is its UI dep). Only the cmdline view is
 	-- used; messages/popupmenu stay native to keep this writing config light.
-	{ src = "https://github.com/MunifTanjim/nui.nvim" },
-	{ src = "https://github.com/folke/noice.nvim" },
+	"MunifTanjim/nui.nvim",
+	"folke/noice.nvim",
 	-- Vault-wide search & replace (rg-backed). `:Obsidian rename` only covers
 	-- note filenames + their links; this is for the prose itself (renaming a
 	-- #tag everywhere, fixing a term used across 40 notes).
-	{ src = "https://github.com/MagicDuck/grug-far.nvim" },
+	"MagicDuck/grug-far.nvim",
+}, {
+	rocks = { enabled = false }, -- no plugin here needs luarocks
+	change_detection = { notify = false },
 })
 
--- A first launch that's still downloading (or a broken download) mustn't stop
--- nvn from opening: skip the parsers and say how to fix it.
+-- Parsers are compiled locally (tree-sitter CLI + a C compiler, both from
+-- setup). Guarded so a failed plugin install still lets nvn open.
 local ts_ok, ts = pcall(require, "nvim-treesitter")
 if ts_ok and ts.install then
 	ts.install({ "markdown", "markdown_inline", "yaml" })
 else
-	vim.notify(
-		"nvim-treesitter isn't installed yet: restart nvn once the download finishes. If this persists, "
-			.. "delete ~/.local/share/nvim-notes/site/pack/core/opt/nvim-treesitter and reopen nvn.",
-		vim.log.levels.WARN
-	)
+	vim.notify("nvim-treesitter isn't installed: open :Lazy to see why, then restart nvn.", vim.log.levels.WARN)
 end
 
 require("mini.icons").setup()
@@ -392,7 +408,6 @@ require("snacks").setup({
 				{ icon = " ", key = "q", desc = "Quit", action = ":qa" },
 			},
 		},
-		-- No "startup" section: it needs lazy.stats, which doesn't exist under vim.pack.
 		sections = {
 			{ section = "header" },
 			-- A function section is re-resolved on each render, so the workspace

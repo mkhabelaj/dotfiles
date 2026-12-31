@@ -2,16 +2,36 @@
 -- <C-h/j/k/l> and clobber the nav() maps below.
 vim.g.tmux_navigator_no_mappings = 1
 
-vim.pack.add({
-	{ src = "https://github.com/folke/which-key.nvim" },
-	{ src = "https://github.com/nvim-lua/plenary.nvim" },
-	{ src = "https://github.com/nvim-tree/nvim-web-devicons" },
-	{ src = "https://github.com/folke/snacks.nvim" },
-	{ src = "https://github.com/lmantw/themify.nvim" },
-	{ src = "https://github.com/christoomey/vim-tmux-navigator" },
-	{ src = "https://github.com/MunifTanjim/nui.nvim" },
-	{ src = "https://github.com/folke/noice.nvim" },
-	{ src = "https://github.com/pwntester/octo.nvim" },
+-- lazy.nvim, bootstrapped like main nvim's. It installs anything missing (at
+-- the commits in lazy-lock.json) and loads it before the rest of this file
+-- runs, so a first launch or a cut-off download can't leave a require()
+-- below without its plugin. Plugins live in ~/.local/share/nvim-octo/lazy.
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not vim.uv.fs_stat(lazypath) then
+	local out = vim.fn.system({
+		"git", "clone", "--filter=blob:none", "--branch=stable", "https://github.com/folke/lazy.nvim.git", lazypath,
+	})
+	if vim.v.shell_error ~= 0 then
+		vim.api.nvim_echo({ { "Failed to clone lazy.nvim:\n", "ErrorMsg" }, { out, "WarningMsg" } }, true, {})
+		return
+	end
+end
+vim.opt.rtp:prepend(lazypath)
+
+-- Plain specs, set up imperatively below (nothing is lazy-loaded).
+require("lazy").setup({
+	"folke/which-key.nvim",
+	"nvim-lua/plenary.nvim",
+	"nvim-tree/nvim-web-devicons",
+	"folke/snacks.nvim",
+	"lmantw/themify.nvim",
+	"christoomey/vim-tmux-navigator",
+	"MunifTanjim/nui.nvim",
+	"folke/noice.nvim",
+	"pwntester/octo.nvim",
+}, {
+	rocks = { enabled = false }, -- no plugin here needs luarocks
+	change_detection = { notify = false },
 })
 
 -- themify self-installs the listed colorschemes (git) into its data dir.
@@ -84,7 +104,6 @@ require("snacks").setup({
 				{ icon = " ", key = "q", desc = "Quit", action = ":qa" },
 			},
 		},
-		-- No "startup" section: it needs lazy.stats, which doesn't exist under vim.pack.
 		sections = {
 			{ section = "header" },
 			{ section = "keys", gap = 1, padding = 1 },
