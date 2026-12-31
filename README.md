@@ -17,31 +17,88 @@ git clone git@github.com:mkhabelaj/dotfiles.git ~/dotfiles && cd ~/dotfiles
 ./setup
 ```
 
-`./setup` asks what this machine has: a profile (`laptop`, `work`) or a list of
-components, then stows, runs `mise install`, installs the fish prompt, walks
-you through `gh auth login` (and `rclone config` for iCloud), clones the vaults
-you picked and enables their units. Add `-n` to see the plan first. If a config
-is already there (`~/.config/nvim`, say) it stops and tells you; move it aside
-(`mv x x.pre-stow`) and run it again. It ends with the few things only you can
-do (first launch of `nvn`/`nvo`).
+`./setup` asks what this machine should have, then sets it all up. Run
+`./setup -n` first to see the plan without changing anything.
 
-### Keeping it working: `systems`
+## Setting up and checking a machine: `systems`
 
-Components, profiles and every setup step live in [`systems.toml`](systems.toml);
-what this machine chose is saved in `~/.config/systems/components`. After setup,
-the same script runs from hub:
+Everything a machine can have is listed in [`systems.toml`](systems.toml) as
+**components**. You pick components (or a **profile**, a named list of them)
+per machine; the `systems` script sets them up and later checks they're still
+working. `./setup` is that script, run from the clone before hub exists; once
+hub is installed, the same script runs from hub.
 
-| | |
+### Components
+
+| Component | What it sets up |
 |---|---|
-| `hub a systems` | is everything chosen stowed, set up, cloned and running? |
-| `hub a systems-fix` | set up whatever that says is missing |
-| `hub a setup` | pick a profile again (with a preview) |
-| hub › systems › components | check, add or remove one (e.g. add `notes-personal`, remove `icloud`) |
-| hub › systems › units | status, logs, run now, restart for the units it enabled |
+| `mise`, `hub` | **Always included.** mise and its tools (`mise install`), hub |
+| `gh-auth` | GitHub CLI login (`gh auth login`); pulled in by what needs it |
+| `fish` | fish config + the pure prompt (`fisher install`) |
+| `nvim`, `nvim-octo`, `tmux`, `herdr`, `ghostty`, `visidata` | that package's config |
+| `notes` | the `nvn` notes editor (`nvim-notes`); pulled in by the vault components |
+| `notes-personal` / `notes-work` | clones `~/vault` / `~/work-vault` |
+| `notes-sync` | the timer that syncs every vault cloned on this machine |
+| `icloud` | iCloud Drive at `~/iCloud`: walks you through `rclone config`, starts the mount |
+| `niri` | niri desktop (laptop only) |
 
-Outside hub it's `~/.config/hub/scripts/systems` (`systems help` lists the
-commands). Adding a background job means a systemd user unit in its package and an
-`enable` line in `systems.toml`; the checks pick it up from there.
+Profiles: **`laptop`** (everything) and **`work`** (no personal notes, iCloud,
+ghostty or niri). Picking a component also picks what it needs (`notes-work`
+brings `notes` and `gh-auth`).
+
+### First time on a machine
+
+**New machine:** `./setup` from the clone (Quick Start above).
+
+**A machine you already set up by hand** (like the laptop): nothing needs
+installing, but save what it has so later checks know what to expect:
+
+1. `hub a setup`
+2. **Profile:** pick `keep: what this machine has now`
+3. **preview** prints the plan (should be nothing to do), then **set up** saves it
+
+Until you do that, `systems` guesses from what's on disk. A guess can't tell
+"deleted by accident" from "never had it": remove `~/vault` and the guess just
+stops expecting it, so nothing gets fixed.
+
+What setup does, in order: stows the packages, then for each component (what
+it needs first) runs its one-time steps (`mise install`, the fish prompt, gh and
+rclone logins, which you answer in your terminal), clones its repos and enables
+its units. **Anything already done is skipped**, so running it again is safe.
+If a config is already in the way (`~/.config/nvim`, say) it stops and tells
+you; move it aside (`mv x x.pre-stow`) and run it again. It ends with what only
+you can do (first launch of `nvn`/`nvo`).
+
+The choice is saved in `~/.config/systems/components` (not in the repo, so each
+machine has its own).
+
+### Day to day
+
+| In hub | Does |
+|---|---|
+| `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing). Changes nothing |
+| `hub a systems-fix` | **Fix.** Does whatever the check says is missing: stows, runs steps, re-clones a deleted vault, enables or restarts units |
+| `hub a setup` | Choose again: a profile, or `keep`, each with a **preview** |
+| systems › components | Pick one: **check** it, **add** it to this machine, **remove** it |
+| systems › remove all | Remove everything but `mise` and `hub` (asks first; has a preview) |
+| systems › units | The units it enabled: status, logs, run now, restart |
+
+**Removing** unstows a component's packages and turns off its units. It never
+deletes cloned folders, logins or mise tools, so adding it back is quick. It
+refuses while something you chose still needs it (remove `notes` while
+`notes-work` is chosen, say).
+
+Without hub, the script is `~/.config/hub/scripts/systems` (or `./setup` in the
+repo): `systems check`, `fix`, `setup [laptop|work|keep]`, `add NAME`,
+`remove NAME|all`; add `-n` to `setup`, `fix`, `add` or `remove` to preview.
+`systems help` lists everything.
+
+### Adding something new
+
+Add a component to `systems.toml` (the comment at the top lists the fields:
+`stow`, `needs`, `steps`, `clone`, `enable`, `notes`). A background job is a
+systemd user unit in its package plus an `enable` line; `check` and `fix` cover
+it from then on.
 
 ## Stow Packages
 
