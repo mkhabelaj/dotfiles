@@ -26,7 +26,7 @@ always = ["mise", "hub"]  # every machine, whatever it chose
 [os]
 needs = ["git", "curl", "unzip", "stow", "fish", "cc"]
 install.arch   = "sudo pacman -S --needed git curl unzip stow fish base-devel"
-install.debian = "sudo apt install git curl unzip stow fish build-essential"
+install.debian = "sudo apt update && sudo apt install git curl unzip stow fish build-essential"  # a fresh WSL has no package lists yet
 install.fedora = "sudo dnf install git curl unzip stow fish gcc"
 other.mise = "curl https://mise.run | sh"  # not an OS package anywhere
 
