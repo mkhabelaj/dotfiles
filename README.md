@@ -37,6 +37,12 @@ hub is installed, the same script runs from hub.
 | `fish` | fish config, fisher (installs itself if missing), the plugins in `fish_plugins` (pure), and fish as your login shell (`chsh`, asks your password) so new terminals load this config |
 | `nvim`, `nvim-octo`, `tmux`, `herdr`, `ghostty`, `visidata` | that package's config |
 | `notes` | the `nvn` notes editor (`nvim-notes`); pulled in by the vault components |
+
+`notes` and `nvim-octo` also check that every plugin in their
+`nvim-pack-lock.json` is fully downloaded. vim.pack fetches them on first
+launch (slow; wait for 100%, then reopen), and a cut-off download used to
+break startup. Until you've opened `nvn`/`nvo` once, they show ✗ "open it
+once"; a broken plugin shows the folder to delete.
 | `notes-personal` / `notes-work` | clones `~/vault` / `~/work-vault` and keeps it syncing: brings `notes-sync`, and the check fails if that vault's auto-sync is stuck |
 | `notes-sync` | the timer that syncs every vault cloned on this machine; pulled in by the vault components |
 | `icloud` | iCloud Drive at `~/iCloud`: walks you through `rclone config`, starts the mount |
@@ -92,7 +98,7 @@ machine has its own).
 
 | In hub | Does |
 |---|---|
-| `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing, a vault whose sync is stuck). Changes nothing |
+| `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing, a vault whose sync is stuck, an editor plugin not fully downloaded). Changes nothing |
 | `hub a systems-fix` | **Fix.** Does whatever the check says is missing: stows, runs steps, re-clones a deleted vault, enables or restarts units |
 | `hub a setup` | Choose again: a profile, or `keep`, each with a **preview** |
 | systems › components | Pick one: **check** it, **add** it to this machine, **remove** it |

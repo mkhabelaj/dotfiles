@@ -22,7 +22,18 @@ vim.pack.add({
 	{ src = "https://github.com/MagicDuck/grug-far.nvim" },
 })
 
-require("nvim-treesitter").install({ "markdown", "markdown_inline", "yaml" })
+-- A first launch that's still downloading (or a broken download) mustn't stop
+-- nvn from opening: skip the parsers and say how to fix it.
+local ts_ok, ts = pcall(require, "nvim-treesitter")
+if ts_ok and ts.install then
+	ts.install({ "markdown", "markdown_inline", "yaml" })
+else
+	vim.notify(
+		"nvim-treesitter isn't installed yet: restart nvn once the download finishes. If this persists, "
+			.. "delete ~/.local/share/nvim-notes/site/pack/core/opt/nvim-treesitter and reopen nvn.",
+		vim.log.levels.WARN
+	)
+end
 
 require("mini.icons").setup()
 
