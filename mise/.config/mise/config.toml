@@ -10,7 +10,7 @@
 fzf = "latest"
 gh = "latest"
 "github:agavra/tuicr" = "latest"
-"github:mkhabelaj/hub" = "0.7.0"
+"github:mkhabelaj/hub" = "0.8.0"
 "github:ogulcancelik/herdr" = "latest"
 "github:zsa/zapp" = "latest"
 go = "latest"
