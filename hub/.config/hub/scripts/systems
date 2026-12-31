@@ -370,6 +370,7 @@ def apply(comps, notes=False):
                 ok = False
                 continue
             sh(step["run"])
+            linked = True  # the shell may need restarting (new tools, login shell)
             if not DRY and not step_done(step):
                 print(f"  {RED}{step['name']}: still not done{OFF}")
                 ok = False
@@ -401,7 +402,33 @@ def apply(comps, notes=False):
     if DRY:
         return 0
     print()
-    return cmd_check() or (0 if ok else 1)
+    rc = cmd_check() or (0 if ok else 1)
+    if "fish" in comps:
+        shell = current_shell()
+        if shell and shell != "fish":
+            print(f"\n{RED}This terminal is running {shell}, which doesn't load the fish config"
+                  f" (mise tools, key bindings).{OFF}\nOpen a new terminal (fish is your login shell), or run: exec fish -l")
+        elif linked:
+            print("\nThis shell started before these changes. Open a new terminal, or run: exec fish -l")
+    return rc
+
+
+def current_shell():
+    """The interactive shell this runs under (bash, fish, ...), skipping the
+    sh -c and hub in between; None if it can't tell."""
+    pid = os.getppid()
+    for _ in range(12):
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            return None
+        name = stat[stat.index("(") + 1:stat.rindex(")")]
+        if name in ("bash", "zsh", "fish", "ksh", "tcsh", "nu", "elvish", "xonsh"):
+            return name
+        pid = int(stat[stat.rindex(")") + 2:].split()[1])
+        if pid <= 1:
+            return None
+    return None
 
 
 def unapply(dropped, keep):

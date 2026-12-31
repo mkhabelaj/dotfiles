@@ -81,7 +81,9 @@ you; move it aside (`mv x x.pre-stow`) and run it again. The exception is
 files a program writes on first run (fish's `config.fish` and `fisher`'s
 `fish_plugins`, listed as `move_aside` in `systems.toml`): setup renames those
 to `x.pre-stow` itself. It ends with what only you can do (first launch of
-`nvn`/`nvo`).
+`nvn`/`nvo`), and, if the terminal you ran it from isn't fish or it just
+installed things, a reminder to open a new terminal (or `exec fish -l`): a
+running shell can't pick up a new login shell, PATH or config by itself.
 
 The choice is saved in `~/.config/systems/components` (not in the repo, so each
 machine has its own).
