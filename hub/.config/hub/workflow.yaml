@@ -44,8 +44,11 @@ options:
                   description: add it to this machine and set it up
                   run: ~/.config/hub/scripts/systems add {component}
                 - name: remove
-                  description: unstow and disable it (cloned folders are kept)
+                  description: unstow it, stop its units, delete its downloaded data (clones kept)
                   run: ~/.config/hub/scripts/systems remove {component}
+                - name: reinstall
+                  description: remove it (data too), then add it back clean
+                  run: ~/.config/hub/scripts/systems reinstall {component}
         - name: remove all
           next:
             name: remove all
@@ -54,8 +57,18 @@ options:
                 description: print what remove all would do
                 run: ~/.config/hub/scripts/systems remove all -n
               - name: remove all
-                description: unstow and disable everything but mise and hub (asks first)
+                description: remove everything but the base, data included (asks first)
                 run: ~/.config/hub/scripts/systems remove all
+        - name: clean
+          next:
+            name: clean
+            options:
+              - name: preview
+                description: print what clean would do
+                run: ~/.config/hub/scripts/systems clean -n
+              - name: clean
+                description: everything off this machine, base too (asks first); then ./setup
+                run: ~/.config/hub/scripts/systems clean
         - name: units
           next:
             name: Unit

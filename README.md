@@ -95,18 +95,31 @@ machine has its own).
 | `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing, a vault whose sync is stuck). Changes nothing |
 | `hub a systems-fix` | **Fix.** Does whatever the check says is missing: stows, runs steps, re-clones a deleted vault, enables or restarts units |
 | `hub a setup` | Choose again: a profile, or `keep`, each with a **preview** |
-| systems › components | Pick one: **check** it, **add** it to this machine, **remove** it |
-| systems › remove all | Remove everything but `mise` and `hub` (asks first; has a preview) |
+| systems › components | Pick one: **check** it, **add** it, **remove** it, or **reinstall** it (remove + add, a clean start) |
+| systems › remove all | Remove everything but the base (asks first; has a preview) |
+| systems › clean | Remove **everything**, base too, for a fresh `./setup` (asks first; has a preview) |
 | systems › units | The units it enabled: status, logs, run now, restart |
 
-**Removing** unstows a component's packages and turns off its units. It never
-deletes cloned folders, logins or mise tools, so adding it back is quick. It
-refuses while something you chose still needs it (remove `notes` while
-`notes-work` is chosen, say).
+**Removing** takes a component off completely, so adding it back starts clean:
+it unstows its packages, stops, disables and unlinks its units, and deletes the
+folders it downloads or writes (`data` in `systems.toml`: the editors'
+`~/.local/share`, `~/.local/state` and `~/.cache` folders, nvn-sync's cache).
+It refuses while something you chose still needs it (remove `notes` while
+`notes-work` is chosen, say). **Reinstall** does that and adds it straight back,
+for when a component is half-broken.
+
+**Clean** does the same for every component and the base: mise's installed
+tools and caches, hub's history, the gh login (`gh auth logout`) and the saved
+choice. Afterwards `cd ~/dotfiles && ./setup` is a fresh start.
+
+Neither ever touches OS packages, mise's own binary, your vaults (or any
+cloned repo), your fish history, or rclone's iCloud login and cache (it can
+hold files not uploaded yet). Nothing inside the dotfiles repo is deleted.
 
 Without hub, the script is `~/.config/hub/scripts/systems` (or `./setup` in the
 repo): `systems check`, `fix`, `setup [laptop|work|keep]`, `add NAME`,
-`remove NAME|all`; add `-n` to `setup`, `fix`, `add` or `remove` to preview.
+`remove NAME|all`, `reinstall NAME`, `clean`; add `-n` to any of those that
+change things to preview.
 `systems help` lists everything.
 
 ### Adding something new

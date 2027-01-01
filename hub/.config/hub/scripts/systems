@@ -6,14 +6,17 @@
   systems check [COMP...]  is everything chosen in place and running? exit 1 if not
   systems fix              set up whatever check says is missing
   systems add COMP...      add components and set them up
-  systems remove COMP...   unstow and disable them (cloned folders are kept)
-  systems remove all       everything but mise and hub (asks first)
+  systems remove COMP...   unstow them, stop their units, delete their downloaded
+                           data (cloned folders are kept)
+  systems remove all       the same for everything but the base (asks first)
+  systems reinstall COMP.. remove, then add back: a clean start for those
+  systems clean            everything, base too (mise tools, gh login); then ./setup
   systems run UNIT         run a unit's job now (a timer runs its service)
   systems logs UNIT        its journal in a pager (a timer shows its service's)
 
   For hub captures ("<display><TAB><value>"): components, profiles, units
 
-Add -n to setup, fix, add or remove to print what would happen instead.
+Add -n to setup, fix, add, remove, reinstall or clean to print what would happen instead.
 
 What a component is (packages to stow, setup steps, repos, units) lives in
 systems.toml at the top of the dotfiles. What this machine chose lives in
@@ -300,6 +303,27 @@ def sh(command, quiet=False):
     return subprocess.run(command, shell=True, capture_output=quiet).returncode == 0
 
 
+UNIT_WAIT = 60  # seconds setup waits for a unit to start before moving on
+
+
+def start_unit(verb, unit):
+    """systemctl --user VERB UNIT, waiting at most UNIT_WAIT. A oneshot job
+    (a sync) blocks `start` until it's done; if it's still going, leave it
+    running in the background and say how to follow it."""
+    command = f"systemctl --user {verb} {unit}"
+    print(f"  $ {command}")
+    if DRY:
+        return True
+    try:
+        # No shell in between, so the timeout stops systemctl itself (the job
+        # carries on in systemd either way).
+        return subprocess.run(command.split(), capture_output=True, timeout=UNIT_WAIT).returncode == 0
+    except subprocess.TimeoutExpired:
+        print(f"  {unit} is still running after {UNIT_WAIT}s; leaving it in the background.")
+        print(f"  Follow it: journalctl --user -u {unit} -f   (then: hub a systems)")
+        return True
+
+
 def stow(pkg, delete=False, move_aside=()):
     """Stow (or with delete, unstow) `pkg`. Files in `move_aside` (ones a
     program writes on first run, like fish's config.fish) are renamed to
@@ -387,12 +411,12 @@ def apply(comps, notes=False):
                 continue
             problem, _ = unit_state(unit)
             if problem == "not enabled" or (DRY and problem.startswith("not linked")):
-                ok = sh(f"systemctl --user enable --now {unit}", quiet=True) and ok
+                ok = sh(f"systemctl --user enable {unit}", quiet=True) and start_unit("start", unit) and ok
             elif problem:
                 sh(f"systemctl --user reset-failed {unit} {job_unit(unit)}", quiet=True)
-                ok = sh(f"systemctl --user restart {unit}", quiet=True) and ok
+                ok = start_unit("restart", unit) and ok
                 if unit.endswith(".timer"):  # a timer is fixed once its job succeeds
-                    ok = sh(f"systemctl --user start {job_unit(unit)}", quiet=True) and ok
+                    ok = start_unit("start", job_unit(unit)) and ok
     if notes:
         todo = [(c, n) for c in comps for n in COMPONENTS[c].get("notes", [])]
         if todo:
@@ -431,24 +455,62 @@ def current_shell():
     return None
 
 
+def data_paths(name):
+    return [Path(os.path.expanduser(d)) for d in COMPONENTS[name].get("data", [])]
+
+
+def delete_data(path):
+    """Delete one `data` folder. Refuses anything outside ~, ~ itself, or what
+    resolves into the dotfiles repo (a stowed link); a link is only unlinked."""
+    if not (path.is_symlink() or path.exists()):
+        return
+    if path == HOME or HOME not in path.parents or DOTFILES in [path.resolve(), *path.resolve().parents]:
+        print(f"  {RED}not deleting {path}: outside ~ or inside the dotfiles repo{OFF}")
+        return
+    print(f"  delete {path}")
+    if DRY:
+        return
+    if path.is_symlink() or not path.is_dir():
+        path.unlink()
+    else:
+        shutil.rmtree(path)
+
+
 def unapply(dropped, keep):
-    """Undo what `dropped` set up, except what a kept component still uses."""
+    """Undo everything `dropped` set up, except what a kept component still
+    uses: stop and disable its units, run its undo steps, unstow it, then
+    delete its data (last, so undo steps can still use its tools). Cloned
+    repos are kept: they hold your work."""
     kept_pkgs = {p for c in keep for p in COMPONENTS[c].get("stow", [])}
+    kept_data = {d for c in keep for d in data_paths(c)}
     systemd = have_systemd()
+    any_units = False
     for name in reversed(dropped):
         spec = COMPONENTS[name]
         units = [u for u in spec.get("enable", []) if systemd and (UNIT_DIR / u).exists()]
         pkgs = [p for p in spec.get("stow", []) if p not in kept_pkgs and stowed(p)]
         clones = [c for c in spec.get("clone", []) if cloned(c)]
-        if not (units or pkgs or clones):
+        undo = spec.get("undo", [])
+        if not (units or pkgs or clones or undo):
             continue
         print(f"── {name}")
         for unit in units:
+            any_units = True
             sh(f"systemctl --user disable --now {unit}", quiet=True)
+            sh(f"systemctl --user reset-failed {' '.join(dict.fromkeys([unit, job_unit(unit)]))}", quiet=True)
+        for command in undo:
+            sh(command)
         for pkg in pkgs:
             stow(pkg, delete=True)
         for clone in clones:
             print(f"  {clone['to']} kept; delete it yourself if you want it gone")
+    if any_units:
+        sh("systemctl --user daemon-reload", quiet=True)  # forget the unlinked units
+    doomed = [d for c in dropped for d in data_paths(c) if d not in kept_data]
+    if any(d.is_symlink() or d.exists() for d in doomed):
+        print("── data")
+        for path in doomed:
+            delete_data(path)
 
 
 # ── commands ─────────────────────────────────────────────────────────────────
@@ -499,8 +561,9 @@ def cmd_remove(*names):
         if not DRY:
             if not sys.stdin.isatty():
                 sys.exit("remove all asks first; run it in a terminal (or preview it with -n)")
-            print("Removes:", " ".join(names), f"\nKeeps: {' '.join(ALWAYS)}, cloned folders, logins and mise tools.")
-            if input("Unstow and disable all of that? [y/N] ").strip().lower() != "y":
+            print("Removes:", " ".join(names), "(their configs, units and downloaded data)")
+            print(f"Keeps: {' '.join(ALWAYS)}, cloned folders, logins and mise tools. To remove those too: systems clean")
+            if input("Remove all of that? [y/N] ").strip().lower() != "y":
                 return 1
     for name in names:
         if name in ALWAYS:
@@ -515,6 +578,34 @@ def cmd_remove(*names):
     save_choice(top)
     unapply([c for c in old if c not in keep], keep)
     return 0
+
+
+def cmd_clean():
+    """Everything off the machine, base included, for a fresh ./setup."""
+    old = chosen()
+    print("Removes every component (" + " ".join(old) + "): configs, units, downloaded data,")
+    print("mise's installed tools and caches, hub's history, the gh login and this machine's choice.")
+    print("Keeps: OS packages, mise itself (~/.local/bin/mise), your vaults, fish history,")
+    print(f"rclone's iCloud login and cache (it may hold unsent files), and {DOTFILES}.")
+    if not DRY:
+        if not sys.stdin.isatty():
+            sys.exit("clean asks first; run it in a terminal (or preview it with -n)")
+        if input("Clean all of that? [y/N] ").strip().lower() != "y":
+            return 1
+    unapply(old, [])
+    if CHOICE.exists():
+        print(f"── choice\n  delete {CHOICE}")
+        if not DRY:
+            CHOICE.unlink()
+    print(f"\nClean. hub and mise's tools are gone from this shell; start again with: cd {DOTFILES} && ./setup")
+    return 0
+
+
+def cmd_reinstall(*names):
+    """Remove components (data included) and add them straight back."""
+    if not names:
+        sys.exit("usage: systems reinstall COMP...")
+    return cmd_remove(*names) or cmd_add(*names)
 
 
 def cmd_components():
@@ -556,6 +647,7 @@ def cmd_logs(name):
 
 COMMANDS = {
     "setup": cmd_setup, "check": cmd_check, "fix": cmd_fix, "add": cmd_add, "remove": cmd_remove,
+    "reinstall": cmd_reinstall, "clean": cmd_clean,
     "components": cmd_components, "profiles": cmd_profiles, "units": cmd_units,
     "run": cmd_run, "logs": cmd_logs,
 }

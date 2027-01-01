@@ -12,6 +12,9 @@
 #   notes  = things only you can do; printed after setup
 #   move_aside = files a program writes on first run that may block stowing;
 #            renamed to x.pre-stow (anything else in the way stops setup)
+#   data   = folders it downloads or writes (plugins, state, caches); remove
+#            deletes them, so adding it back starts clean
+#   undo   = commands remove runs (e.g. logging out)
 # Setup does all stows first, then steps, clones and units, in dependency order.
 #
 # What this machine chose lives outside the repo, in ~/.config/systems/components.
@@ -55,6 +58,7 @@ needs = ["mise"]
 steps = [
   { name = "gh logged in", check = "gh auth token >/dev/null", run = "gh auth login" },
 ]
+undo = ["gh auth logout --hostname github.com"]  # only by clean
 
 [tools]
 description = "every tool in the mise config"
@@ -63,11 +67,13 @@ steps = [
   # mise doesn't find gh's token by itself when gh keeps it in the keyring.
   { name = "mise tools installed", check = 'test -z "$(mise ls --missing 2>/dev/null)"', run = 'GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}" mise install' },
 ]
+data = ["~/.local/share/mise", "~/.local/state/mise", "~/.cache/mise"]  # removed only by clean
 
 [hub]
 description = "hub workflow menus (this script lives here)"
 stow = ["hub"]
 needs = ["tools"]
+data = ["~/.local/state/hub"]  # history; removed only by clean
 
 # ── shell, editors, terminals ────────────────────────────────────────────────
 
@@ -91,12 +97,14 @@ steps = [
 description = "Neovim"
 stow = ["nvim"]
 needs = ["mise"]
+data = ["~/.local/share/nvim", "~/.local/state/nvim", "~/.cache/nvim"]
 
 [nvim-octo]
 description = "Neovim PR review (nvo)"
 stow = ["nvim-octo"]
 needs = ["mise", "gh-auth", "fish"]  # the nvo command is a fish function
 notes = ["open nvo once: it installs its plugins by itself, then run :Themify install"]
+data = ["~/.local/share/nvim-octo", "~/.local/state/nvim-octo", "~/.cache/nvim-octo"]
 
 [tmux]
 description = "tmux"
@@ -124,6 +132,7 @@ description = "nvn writing setup (Neovim notes instance)"
 stow = ["nvim-notes"]
 needs = ["mise", "fish"]  # the nvn command is a fish function
 notes = ["open nvn once: it installs its plugins and parsers by itself (give it a minute), then run :Themify install"]
+data = ["~/.local/share/nvim-notes", "~/.local/state/nvim-notes", "~/.cache/nvim-notes"]
 
 # A vault isn't set up until it syncs: each needs notes-sync, and its step
 # reports what keeps auto-sync from working (a conflict, an unfinished rebase,
@@ -149,6 +158,7 @@ steps = [
 description = "sync the vaults cloned on this machine with GitHub every 10 minutes"
 needs = ["notes", "gh-auth"]
 enable = ["nvn-sync.timer"]
+data = ["~/.cache/nvn-sync"]
 
 # ── personal machines ────────────────────────────────────────────────────────
 
