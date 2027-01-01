@@ -1,6 +1,7 @@
 name: Root
 options:
   - name: systems
+    description: "systems: check, fix and set up this machine's components"
     next:
       name: systems
       options:
@@ -13,6 +14,7 @@ options:
           alias: systems-fix
           run: ~/.config/hub/scripts/systems fix
         - name: setup
+          description: "systems: choose a profile and set it up"
           next:
             name: Profile
             capture:
@@ -30,6 +32,7 @@ options:
                   alias: setup
                   run: ~/.config/hub/scripts/systems setup {profile}
         - name: components
+          description: "systems: check, add, remove or reinstall one component"
           next:
             name: Component
             capture:
@@ -55,6 +58,7 @@ options:
                   alias: systems-component-reinstall
                   run: ~/.config/hub/scripts/systems reinstall {component}
         - name: remove all
+          description: "systems: remove everything but the base"
           next:
             name: remove all
             options:
@@ -67,6 +71,7 @@ options:
                 alias: systems-remove-all
                 run: ~/.config/hub/scripts/systems remove all
         - name: clean
+          description: "systems: wipe this machine, base included"
           next:
             name: clean
             options:
@@ -79,6 +84,7 @@ options:
                 alias: systems-clean
                 run: ~/.config/hub/scripts/systems clean
         - name: units
+          description: "systems: status, logs, run or restart a systemd unit"
           next:
             name: Unit
             capture:
@@ -104,6 +110,7 @@ options:
                   alias: systems-unit-restart
                   run: systemctl --user restart {unit}
   - name: review
+    description: "review: pick a repo's PR and open it for review"
     next:
       name: Repo
       capture:
@@ -119,40 +126,22 @@ options:
           validate: \d+
         next:
           name: Filter
-          options:
-            - name: review requested (@me)
-              next:
-                name: PR
-                capture:
-                  key: pr
-                  command: gh pr list --repo {repo} --search 'review-requested:@me' --limit {limit} --json number,title --jq '.[]|"#\(.number) \(.title)\t\(.number)"'
-                use: pr-open
-            - name: my PRs
-              next:
-                name: PR
-                capture:
-                  key: pr
-                  command: gh pr list --repo {repo} --author @me --limit {limit} --json number,title --jq '.[]|"#\(.number) \(.title)\t\(.number)"'
-                use: pr-open
-            - name: mentioned (@me)
-              next:
-                name: PR
-                capture:
-                  key: pr
-                  command: gh pr list --repo {repo} --search 'mentions:@me' --limit {limit} --json number,title --jq '.[]|"#\(.number) \(.title)\t\(.number)"'
-                use: pr-open
-            - name: all open
-              next:
-                name: PR
-                capture:
-                  key: pr
-                  command: gh pr list --repo {repo} --limit {limit} --json number,title --jq '.[]|"#\(.number) \(.title)\t\(.number)"'
-                use: pr-open
+          capture:
+            key: filter
+            command: printf '%s\t%s\n' 'review requested (@me)' 'review-requested:@me' 'my PRs' 'author:@me' 'mentioned (@me)' 'mentions:@me' 'all open' 'is:open'
+          next:
+            name: PR
+            capture:
+              key: pr
+              command: gh pr list --repo {repo} --search '{filter}' --limit {limit} --json number,title --jq '.[]|"#\(.number) \(.title)\t\(.number)"'
+            use: pr-open
   - name: gh
+    description: "gh: GitHub repos"
     next:
       name: gh
       options:
         - name: clone repo
+          description: "gh: clone one of your repos"
           next:
             name: Repo
             capture:
@@ -166,6 +155,7 @@ options:
                   alias: gh-clone
                   run: gh repo clone {repo}
                 - name: search for a directory
+                  description: "gh: clone into a directory you search for"
                   next:
                     name: Search path
                     capture:
@@ -194,6 +184,7 @@ options:
                               alias: gh-clone-to
                               run: cd {dir} && gh repo clone {repo}
   - name: git
+    description: "git: status, staging, commits, branches"
     next:
       name: git
       options:
@@ -210,10 +201,12 @@ options:
           alias: git-diff
           run: git diff
         - name: add
+          description: "git: stage changes"
           next:
             name: add
             options:
               - name: file (pick)
+                description: "git: stage one changed file"
                 next:
                   name: File
                   capture:
@@ -235,6 +228,7 @@ options:
                 alias: git-add-patch
                 run: git add -p
               - name: by pattern
+                description: "git: stage files matching a glob"
                 next:
                   name: Pattern
                   capture:
@@ -249,6 +243,7 @@ options:
                         alias: git-add-pattern
                         run: git add {pattern}
         - name: commit
+          description: "git: commit staged changes with a message"
           next:
             name: Message
             capture:
@@ -271,10 +266,12 @@ options:
           alias: git-push
           run: git push
         - name: branch
+          description: "git: create, switch, merge or delete branches"
           next:
             name: branch
             options:
               - name: new
+                description: "git: create a branch and switch to it"
                 next:
                   name: Name
                   capture:
@@ -289,6 +286,7 @@ options:
                         alias: git-branch-new
                         run: git switch -c {name}
               - name: switch / merge
+                description: "git: switch to, merge or cherry-pick from a branch"
                 next:
                   name: Branch
                   capture:
@@ -306,6 +304,7 @@ options:
                         alias: git-merge
                         run: git merge {branch}
                       - name: cherry-pick a commit
+                        description: "git: cherry-pick a commit from a branch"
                         next:
                           name: Commit
                           capture:
@@ -319,6 +318,7 @@ options:
                                 alias: git-cherry-pick
                                 run: git cherry-pick {commit}
               - name: delete
+                description: "git: force-delete a branch"
                 next:
                   name: Branch
                   capture:
@@ -332,6 +332,7 @@ options:
                         alias: git-branch-delete
                         run: git branch -D {branch}
         - name: stash pop
+          description: "git: pop a stash"
           next:
             name: Stash
             capture:
@@ -345,6 +346,7 @@ options:
                   alias: git-stash-pop
                   run: git stash pop {stash}
         - name: revert commit
+          description: "git: undo a commit with a new revert commit"
           next:
             name: Commit
             capture:
@@ -358,10 +360,12 @@ options:
                   alias: git-revert
                   run: git revert --no-edit {commit}
   - name: docker
+    description: "docker: containers, images, compose, volumes, networks"
     next:
       name: docker
       options:
         - name: containers
+          description: "docker: list containers or act on one"
           next:
             name: containers
             options:
@@ -378,6 +382,7 @@ options:
                 alias: docker-stats
                 run: docker stats
               - name: pick a container
+                description: "docker: logs, shell, stop or inspect one container"
                 next:
                   name: Container
                   capture:
@@ -431,6 +436,7 @@ options:
                         alias: docker-env
                         run: docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' {container}
         - name: images
+          description: "docker: list, pull, build or remove images"
           next:
             name: images
             options:
@@ -439,6 +445,7 @@ options:
                 alias: docker-images
                 run: docker images
               - name: pull
+                description: "docker: pull an image"
                 next:
                   name: Image ref
                   capture:
@@ -453,6 +460,7 @@ options:
                         alias: docker-pull
                         run: docker pull {image_ref}
               - name: build
+                description: "docker: build an image from a directory"
                 next:
                   name: Build dir
                   capture:
@@ -468,6 +476,7 @@ options:
                         alias: docker-build
                         run: docker build {build_dir}
               - name: pick an image
+                description: "docker: history or remove one image"
                 next:
                   name: Image
                   capture:
@@ -485,6 +494,7 @@ options:
                         alias: docker-image-rm
                         run: docker rmi {image}
         - name: compose
+          description: "docker compose: up, down, logs for a project"
           next:
             name: Project dir
             capture:
@@ -524,6 +534,7 @@ options:
                   alias: docker-compose-pull
                   run: cd {project_dir} && docker compose pull
                 - name: pick a service
+                  description: "docker compose: logs, restart, stop or start one service"
                   next:
                     name: Service
                     capture:
@@ -553,6 +564,7 @@ options:
                           alias: docker-compose-service-up
                           run: cd {project_dir} && docker compose up -d {service}
         - name: volumes
+          description: "docker: list volumes or act on one"
           next:
             name: volumes
             options:
@@ -561,6 +573,7 @@ options:
                 alias: docker-volumes
                 run: docker volume ls
               - name: pick a volume
+                description: "docker: inspect or remove one volume"
                 next:
                   name: Volume
                   capture:
@@ -578,6 +591,7 @@ options:
                         alias: docker-volume-rm
                         run: docker volume rm {volume}
         - name: networks
+          description: "docker: list or inspect networks"
           next:
             name: networks
             options:
@@ -586,6 +600,7 @@ options:
                 alias: docker-networks
                 run: docker network ls
               - name: inspect
+                description: "docker: inspect a network"
                 next:
                   name: Network
                   capture:
@@ -599,6 +614,7 @@ options:
                         alias: docker-network-inspect
                         run: docker network inspect {network}
         - name: system
+          description: "docker: disk usage, info, registry login, prune"
           next:
             name: system
             options:
@@ -615,6 +631,7 @@ options:
                 alias: docker-version
                 run: docker version
               - name: login
+                description: "docker: log in to a registry"
                 next:
                   name: Registry
                   capture:
@@ -634,6 +651,7 @@ options:
                 alias: docker-logout
                 run: docker logout
               - name: prune
+                description: "docker: delete unused images, containers, networks, volumes"
                 next:
                   name: prune
                   options:
@@ -658,18 +676,20 @@ options:
                       alias: docker-prune-all
                       run: docker system prune -af
   - name: kubectl
+    description: "kubectl: contexts, pods, deployments, services, nodes"
     next:
       name: kubectl
       options:
-        - name: current context
-          description: "kubectl: work in the current context"
+        - name: work in a context
+          description: "kubectl: work in a context without switching to it"
           next:
             name: Context
             capture:
               key: context
-              command: kubectl config current-context
+              command: c=$(kubectl config current-context 2>/dev/null); [ -n "$c" ] && printf '★ %s (current)\t%s\n' "$c" "$c"; kubectl config get-contexts -o name | grep -vxF -- "$c"
             use: k8s
         - name: context
+          description: "kubectl: show, list or switch contexts"
           next:
             name: context
             options:
@@ -681,7 +701,8 @@ options:
                 description: "kubectl: list all contexts"
                 alias: kubectl-contexts
                 run: kubectl config get-contexts
-              - name: pick one
+              - name: switch
+                description: "kubectl: switch to a context"
                 next:
                   name: Context
                   capture:
@@ -694,14 +715,13 @@ options:
                         description: "kubectl: switch to a context"
                         alias: kubectl-context-switch
                         run: kubectl config use-context {context}
-                      - name: work in it
-                        description: "kubectl: work in a context without switching to it"
-                        use: k8s
   - name: npm (cwd)
+    description: "npm: run or list package.json scripts"
     next:
       name: npm (cwd)
       options:
         - name: run script
+          description: "npm: run a package.json script"
           next:
             name: Script
             capture:
@@ -719,10 +739,12 @@ options:
           alias: npm-scripts
           run: jq -r '.scripts | to_entries[] | "\(.key) = \(.value)"' package.json
   - name: vd (VisiData)
+    description: "vd: open a data file in VisiData"
     next:
       name: Source
       options:
         - name: here (cwd)
+          description: "vd: open a data file from the current dir"
           next:
             name: Depth
             capture:
@@ -744,6 +766,7 @@ options:
                     alias: vd-here
                     run: vd {file}
         - name: path (search)
+          description: "vd: open a data file from a path you search"
           next:
             name: Search path
             capture:
@@ -772,10 +795,12 @@ options:
                       alias: vd-search
                       run: vd {file}
   - name: herdr
+    description: "herdr: sessions and workspaces"
     next:
       name: herdr
       options:
         - name: new session
+          description: "herdr: create a new session"
           next:
             name: Name
             capture:
@@ -790,6 +815,7 @@ options:
                   alias: herdr-new
                   run: herdr --session {name}
         - name: sessions
+          description: "herdr: attach, stop or delete a session, or manage its workspaces"
           next:
             name: Session
             capture:
@@ -803,10 +829,12 @@ options:
                   alias: herdr-attach
                   run: herdr session attach {session}
                 - name: workspaces
+                  description: "herdr: create, focus, rename or close workspaces"
                   next:
                     name: workspaces
                     options:
                       - name: new workspace
+                        description: "herdr: new workspace here or in a directory you search for"
                         next:
                           name: Label
                           capture:
@@ -821,6 +849,7 @@ options:
                                 alias: herdr-workspace-new
                                 run: herdr --session {session} workspace create --label "{label}" --cwd "$PWD" --focus
                               - name: search
+                                description: "herdr: new workspace in a directory you search for"
                                 next:
                                   name: Search path
                                   capture:
@@ -849,6 +878,7 @@ options:
                                             alias: herdr-workspace-new-in
                                             run: herdr --session {session} workspace create --label "{label}" --cwd {dir} --focus
                       - name: open
+                        description: "herdr: focus, rename or close a workspace"
                         next:
                           name: Ws
                           capture:
@@ -862,6 +892,7 @@ options:
                                 alias: herdr-workspace-focus
                                 run: herdr --session {session} workspace focus {ws}
                               - name: rename
+                                description: "herdr: rename a workspace"
                                 next:
                                   name: Label
                                   capture:

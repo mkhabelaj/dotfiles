@@ -2,7 +2,9 @@ name: Open with
 options:
   - name: nvim-octo
     description: "review: open the PR in Neovim (Octo)"
+    alias: review-octo
     run: env NVIM_APPNAME=nvim-octo nvim -c "Octo pr edit {pr} {repo}"
   - name: tuicr
     description: "review: open the PR in tuicr"
+    alias: review-tuicr
     run: tuicr pr {repo}#{pr}
