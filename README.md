@@ -197,6 +197,11 @@ prose-tuned. Launched via `NVIM_APPNAME=nvim-notes`.
 nvn            # opens with the notes workspace; forwards any nvim args otherwise
 ```
 
+**Forgot a key?** `<leader>?` opens a "how do I…" cheat sheet in a float
+(`nvim-notes/.config/nvim-notes/cheatsheet.md`, plain markdown: trim it and add
+to it as you go). Main `nvim` has its own on the same key
+(`nvim/.config/nvim/cheatsheet.md`).
+
 Notes live in two separate, git-tracked vault repos — not part of this
 dotfiles repo on purpose (personal notes shouldn't end up on a work
 machine that also uses these dotfiles):

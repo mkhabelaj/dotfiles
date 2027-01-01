@@ -454,12 +454,20 @@ end, { desc = "Zen zoom (current window only)" })
 -- default suited to a writing config (same 4 candidate colorschemes).
 -- get_current/set_current/Manager/Event live in themify.api, not the setup module.
 local themify = require("themify")
-themify.setup({
+-- setup() applies the saved theme, and errors if that theme's files are gone.
+-- Guarded so a missing theme can't stop the rest of this file (which-key and
+-- every keymap below) from loading.
+local themify_ok, themify_err = pcall(themify.setup, {
 	"folke/tokyonight.nvim",
-	"sho-87/kanagawa-paper.nvim",
+	-- The repo root is a monorepo since 5.x; the installable nvim theme is
+	-- published on the `neovim` branch.
+	{ "sho-87/kanagawa-paper.nvim", branch = "neovim" },
 	"catppuccin/nvim",
 	"rose-pine/neovim",
 })
+if not themify_ok then
+	vim.notify("themify: " .. tostring(themify_err) .. "\nPick another theme with <leader>tt.", vim.log.levels.WARN)
+end
 local themify_api = require("themify.api")
 if themify_api.get_current() == vim.NIL then
 	local DEFAULT_ID, DEFAULT_THEME = "sho-87/kanagawa-paper.nvim", "kanagawa-paper-ink"
@@ -505,6 +513,22 @@ wk.add({
 
 	-- General utilities (mirror main nvim).
 	{ "<leader>\\", "<cmd>nohl<CR>", desc = "Clear highlights" },
+	-- Same key and float as main nvim's cheat sheet, pointed at this config's.
+	{
+		"<leader>?",
+		function()
+			Snacks.win({
+				file = vim.fn.stdpath("config") .. "/cheatsheet.md",
+				width = 0.7,
+				height = 0.85,
+				border = "rounded",
+				title = " Notes cheat sheet ",
+				bo = { filetype = "markdown" },
+				wo = { conceallevel = 2, wrap = false },
+			})
+		end,
+		desc = "Cheat sheet: how do I…",
+	},
 	{ "<leader>ve", "<C-w>=", desc = "Equalize splits" },
 	{ "<leader>vh", "<C-w>s", desc = "Split horizontally" },
 	{ "<leader>vv", "<C-w>v", desc = "Split vertically" },

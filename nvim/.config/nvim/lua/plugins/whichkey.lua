@@ -36,6 +36,21 @@ return {
 			-- ╰─────────────────────────────────────────────────────────╯
 			{ "<leader>q", "<cmd>q<CR>", desc = "Quit window" },
 			{ "<leader>\\", "<cmd>nohl<CR>", desc = "Clear highlights" },
+			{
+				"<leader>?",
+				function()
+					Snacks.win({
+						file = vim.fn.stdpath("config") .. "/cheatsheet.md",
+						width = 0.7,
+						height = 0.85,
+						border = "rounded",
+						title = " Cheat sheet ",
+						bo = { filetype = "markdown" },
+						wo = { conceallevel = 2, wrap = false },
+					})
+				end,
+				desc = "Cheat sheet: how do I…",
+			},
 			-- ╭─────────────────────────────────────────────────────────╮
 			-- │ Window Management                                       │
 			-- ╰─────────────────────────────────────────────────────────╯
