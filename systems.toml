@@ -51,7 +51,7 @@ steps = [
 ]
 
 # Before the rest of the tools: hub's repo is private, so mise needs a GitHub
-# token to download it.
+# token to download it (the mise config has it ask gh: github.credential_command).
 [gh-auth]
 description = "GitHub CLI logged in"
 needs = ["mise"]
@@ -64,8 +64,7 @@ undo = ["gh auth logout --hostname github.com"]  # only by clean
 description = "every tool in the mise config"
 needs = ["mise", "gh-auth"]
 steps = [
-  # mise doesn't find gh's token by itself when gh keeps it in the keyring.
-  { name = "mise tools installed", check = 'test -z "$(mise ls --missing 2>/dev/null)"', run = 'GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}" mise install' },
+  { name = "mise tools installed", check = 'test -z "$(mise ls --missing 2>/dev/null)"', run = "mise install" },
 ]
 data = ["~/.local/share/mise", "~/.local/state/mise", "~/.cache/mise"]  # removed only by clean
 

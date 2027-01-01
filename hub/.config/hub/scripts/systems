@@ -49,7 +49,6 @@ MANIFEST = DOTFILES / "systems.toml"
 CHOICE = HOME / ".config/systems/components"
 UNIT_DIR = HOME / ".config/systemd/user"
 MISE_CONFIG = DOTFILES / "mise/.config/mise/config.toml"
-WITH_TOKEN = 'GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"'  # hub's repo is private; see [tools]
 WRITTEN_DIRS = (".config/fish", ".config/systemd/user",".config/mise/conf.d", ".local/bin", ".local/share")
 STOW_IGNORED =("README", "LICENSE", "COPYING", ".gitignore", ".stow-local-ignore")
 DRY = False
@@ -580,7 +579,7 @@ def cmd_update():
             print(f"{DIM}✓ {tool}  {pin} is the latest{OFF}")
     if bumps and not DRY:
         MISE_CONFIG.write_text(text)
-    ok = sh(f"{WITH_TOKEN} mise install") and sh(f"{WITH_TOKEN} mise upgrade")
+    ok = sh("mise install") and sh("mise upgrade")
     print()
     rc = apply(chosen()) or (0 if ok else 1)
     if not bumps or DRY:
@@ -591,7 +590,7 @@ def cmd_update():
     message = f"Update {names} version"
     if sys.stdin.isatty() and input(f'Commit it as "{message}"? [Y/n] ').strip().lower() in ("", "y"):
         subprocess.run(["git", "-C", str(DOTFILES), "commit", "-m", message, "--", config])
-        print("Other machines: git pull, then hub a systems-fix")
+        print("Other machines: git pull, then hub a systems-update")
     else:
         print(f"Not committed: {config}")
     return rc

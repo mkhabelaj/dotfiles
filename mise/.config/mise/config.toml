@@ -30,3 +30,9 @@ usage = "latest"
 uv = "latest"
 yazi = "latest"
 zoxide = "latest"
+
+[settings]
+# hub's repo is private: mise asks gh for a token whenever it talks to GitHub,
+# so plain `mise install`/`upgrade` and a shim installing a new pin all work.
+# gh keeps the token in the keyring, where mise doesn't look by itself.
+github.credential_command = "gh auth token"
