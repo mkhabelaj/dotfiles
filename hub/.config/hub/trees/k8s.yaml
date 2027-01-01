@@ -56,14 +56,6 @@ options:
                     description: "kubectl: open a bash shell in a pod"
                     alias: kubectl-pod-bash
                     run: kubectl --context {context} exec -it -n {ns} {pod} -- bash
-                  - name: shell (ash)
-                    description: "kubectl: open an ash shell in a pod"
-                    alias: kubectl-pod-ash
-                    run: kubectl --context {context} exec -it -n {ns} {pod} -- ash
-                  - name: shell (zsh)
-                    description: "kubectl: open a zsh shell in a pod"
-                    alias: kubectl-pod-zsh
-                    run: kubectl --context {context} exec -it -n {ns} {pod} -- zsh
                   - name: env vars
                     description: "kubectl: show a pod's env vars"
                     alias: kubectl-pod-env

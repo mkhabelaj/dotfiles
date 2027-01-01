@@ -57,19 +57,6 @@ options:
                   description: "systems: reinstall a component clean, data included"
                   alias: systems-component-reinstall
                   run: ~/.config/hub/scripts/systems reinstall {component}
-        - name: remove all
-          description: "systems: remove everything but the base"
-          next:
-            name: remove all
-            options:
-              - name: preview
-                description: "systems: preview removing everything but the base"
-                alias: systems-remove-all-preview
-                run: ~/.config/hub/scripts/systems remove all -n
-              - name: remove all
-                description: "systems: remove everything but the base, data included (asks first)"
-                alias: systems-remove-all
-                run: ~/.config/hub/scripts/systems remove all
         - name: clean
           description: "systems: wipe this machine, base included"
           next:
@@ -184,64 +171,24 @@ options:
                               alias: gh-clone-to
                               run: cd {dir} && gh repo clone {repo}
   - name: git
-    description: "git: status, staging, commits, branches"
+    description: "git: staging, commits, branches, stashes"
     next:
       name: git
       options:
-        - name: status
-          description: "git: show working tree status"
-          alias: git-status
-          run: git status
-        - name: log (last 20)
-          description: "git: show the last 20 commits"
-          alias: git-log
-          run: git log --oneline -20
-        - name: diff
-          description: "git: show unstaged changes"
-          alias: git-diff
-          run: git diff
         - name: add
-          description: "git: stage changes"
+          description: "git: stage one changed file"
           next:
-            name: add
-            options:
-              - name: file (pick)
-                description: "git: stage one changed file"
-                next:
-                  name: File
-                  capture:
-                    key: file
-                    command: git status --porcelain | awk '{status=substr($0,1,2); file=substr($0,4); print status"  "file"\t"file}'
-                  next:
-                    name: File
-                    options:
-                      - name: add
-                        description: "git: stage one changed file"
-                        alias: git-add
-                        run: git add {file}
-              - name: all changes
-                description: "git: stage all changes"
-                alias: git-add-all
-                run: git add -A
-              - name: patch (interactive)
-                description: "git: stage changes hunk by hunk"
-                alias: git-add-patch
-                run: git add -p
-              - name: by pattern
-                description: "git: stage files matching a glob"
-                next:
-                  name: Pattern
-                  capture:
-                    key: pattern
-                    input: true
-                    placeholder: '*.py'
-                  next:
-                    name: Pattern
-                    options:
-                      - name: add
-                        description: "git: stage files matching a glob"
-                        alias: git-add-pattern
-                        run: git add {pattern}
+            name: File
+            capture:
+              key: file
+              command: git status --porcelain | awk '{status=substr($0,1,2); file=substr($0,4); print status"  "file"\t"file}'
+            next:
+              name: File
+              options:
+                - name: add
+                  description: "git: stage one changed file"
+                  alias: git-add
+                  run: git add {file}
         - name: commit
           description: "git: commit staged changes with a message"
           next:
@@ -257,14 +204,6 @@ options:
                   description: "git: commit staged changes with a message"
                   alias: git-commit
                   run: git commit -m "{message}"
-        - name: pull
-          description: "git: pull from the remote"
-          alias: git-pull
-          run: git pull
-        - name: push
-          description: "git: push to the remote"
-          alias: git-push
-          run: git push
         - name: branch
           description: "git: create, switch, merge or delete branches"
           next:
@@ -360,7 +299,7 @@ options:
                   alias: git-revert
                   run: git revert --no-edit {commit}
   - name: docker
-    description: "docker: containers, images, compose, volumes, networks"
+    description: "docker: containers, images, compose, volumes, system"
     next:
       name: docker
       options:
@@ -369,20 +308,12 @@ options:
           next:
             name: containers
             options:
-              - name: ps (running)
-                description: "docker: list running containers"
-                alias: docker-ps
-                run: docker ps
               - name: ps -a (all)
                 description: "docker: list all containers, stopped too"
                 alias: docker-ps-all
                 run: docker ps -a
-              - name: stats
-                description: "docker: live resource usage of containers"
-                alias: docker-stats
-                run: docker stats
               - name: pick a container
-                description: "docker: logs, shell, stop or inspect one container"
+                description: "docker: logs, shell, stop, ports or env of one container"
                 next:
                   name: Container
                   capture:
@@ -407,10 +338,6 @@ options:
                         description: "docker: open a bash shell in a container"
                         alias: docker-bash
                         run: docker exec -it {container} bash
-                      - name: shell (ash)
-                        description: "docker: open an ash shell in a container"
-                        alias: docker-ash
-                        run: docker exec -it {container} ash
                       - name: stop
                         description: "docker: stop a container"
                         alias: docker-stop
@@ -423,10 +350,6 @@ options:
                         description: "docker: remove a container"
                         alias: docker-rm
                         run: docker rm {container}
-                      - name: inspect
-                        description: "docker: inspect a container"
-                        alias: docker-inspect
-                        run: docker inspect {container}
                       - name: port mappings
                         description: "docker: show a container's port mappings"
                         alias: docker-ports
@@ -476,7 +399,7 @@ options:
                         alias: docker-build
                         run: docker build {build_dir}
               - name: pick an image
-                description: "docker: history or remove one image"
+                description: "docker: remove one image"
                 next:
                   name: Image
                   capture:
@@ -485,10 +408,6 @@ options:
                   next:
                     name: Image
                     options:
-                      - name: history
-                        description: "docker: show an image's layers"
-                        alias: docker-image-history
-                        run: docker image history {image}
                       - name: rm
                         description: "docker: remove an image"
                         alias: docker-image-rm
@@ -517,24 +436,12 @@ options:
                   description: "docker compose: stop all services and delete their volumes"
                   alias: docker-compose-down-volumes
                   run: cd {project_dir} && docker compose down -v
-                - name: ps (all services)
-                  description: "docker compose: list services"
-                  alias: docker-compose-ps
-                  run: cd {project_dir} && docker compose ps
-                - name: build
-                  description: "docker compose: build services"
-                  alias: docker-compose-build
-                  run: cd {project_dir} && docker compose build
                 - name: logs (tail, all services)
                   description: "docker compose: show the last 100 log lines of all services"
                   alias: docker-compose-logs
                   run: cd {project_dir} && docker compose logs --tail 100
-                - name: pull (all images)
-                  description: "docker compose: pull all images"
-                  alias: docker-compose-pull
-                  run: cd {project_dir} && docker compose pull
                 - name: pick a service
-                  description: "docker compose: logs, restart, stop or start one service"
+                  description: "docker compose: logs or restart one service"
                   next:
                     name: Service
                     capture:
@@ -555,14 +462,6 @@ options:
                           description: "docker compose: restart one service"
                           alias: docker-compose-service-restart
                           run: cd {project_dir} && docker compose restart {service}
-                        - name: stop
-                          description: "docker compose: stop one service"
-                          alias: docker-compose-service-stop
-                          run: cd {project_dir} && docker compose stop {service}
-                        - name: up -d
-                          description: "docker compose: start one service in the background"
-                          alias: docker-compose-service-up
-                          run: cd {project_dir} && docker compose up -d {service}
         - name: volumes
           description: "docker: list volumes or act on one"
           next:
@@ -573,7 +472,7 @@ options:
                 alias: docker-volumes
                 run: docker volume ls
               - name: pick a volume
-                description: "docker: inspect or remove one volume"
+                description: "docker: remove one volume"
                 next:
                   name: Volume
                   capture:
@@ -582,39 +481,12 @@ options:
                   next:
                     name: Volume
                     options:
-                      - name: inspect
-                        description: "docker: inspect a volume"
-                        alias: docker-volume-inspect
-                        run: docker volume inspect {volume}
                       - name: rm
                         description: "docker: remove a volume"
                         alias: docker-volume-rm
                         run: docker volume rm {volume}
-        - name: networks
-          description: "docker: list or inspect networks"
-          next:
-            name: networks
-            options:
-              - name: list
-                description: "docker: list networks"
-                alias: docker-networks
-                run: docker network ls
-              - name: inspect
-                description: "docker: inspect a network"
-                next:
-                  name: Network
-                  capture:
-                    key: network
-                    command: "docker network ls --format '{{.Name}} ({{.Driver}})\t{{.Name}}'"
-                  next:
-                    name: Network
-                    options:
-                      - name: inspect
-                        description: "docker: inspect a network"
-                        alias: docker-network-inspect
-                        run: docker network inspect {network}
         - name: system
-          description: "docker: disk usage, info, registry login, prune"
+          description: "docker: disk usage, registry login, prune"
           next:
             name: system
             options:
@@ -622,14 +494,6 @@ options:
                 description: "docker: show disk usage"
                 alias: docker-df
                 run: docker system df
-              - name: info
-                description: "docker: show system info"
-                alias: docker-info
-                run: docker info
-              - name: version
-                description: "docker: show client and server versions"
-                alias: docker-version
-                run: docker version
               - name: login
                 description: "docker: log in to a registry"
                 next:
@@ -646,35 +510,10 @@ options:
                         description: "docker: log in to a registry"
                         alias: docker-login
                         run: docker login {registry}
-              - name: logout
-                description: "docker: log out of the default registry"
-                alias: docker-logout
-                run: docker logout
-              - name: prune
-                description: "docker: delete unused images, containers, networks, volumes"
-                next:
-                  name: prune
-                  options:
-                    - name: images
-                      description: "docker: delete dangling images"
-                      alias: docker-prune-images
-                      run: docker image prune -f
-                    - name: containers
-                      description: "docker: delete stopped containers"
-                      alias: docker-prune-containers
-                      run: docker container prune -f
-                    - name: networks
-                      description: "docker: delete unused networks"
-                      alias: docker-prune-networks
-                      run: docker network prune -f
-                    - name: volumes
-                      description: "docker: delete unused anonymous volumes"
-                      alias: docker-prune-volumes
-                      run: docker volume prune -f
-                    - name: system -af (everything)
-                      description: "docker: delete everything unused (images, containers, networks, cache)"
-                      alias: docker-prune-all
-                      run: docker system prune -af
+              - name: prune (everything unused)
+                description: "docker: delete everything unused (images, containers, networks, cache)"
+                alias: docker-prune-all
+                run: docker system prune -af
   - name: kubectl
     description: "kubectl: contexts, pods, deployments, services, nodes"
     next:
@@ -716,84 +555,41 @@ options:
                         alias: kubectl-context-switch
                         run: kubectl config use-context {context}
   - name: npm (cwd)
-    description: "npm: run or list package.json scripts"
+    description: "npm: run a package.json script"
     next:
-      name: npm (cwd)
-      options:
-        - name: run script
-          description: "npm: run a package.json script"
-          next:
-            name: Script
-            capture:
-              key: script
-              command: jq -r '.scripts | keys[]' package.json
-            next:
-              name: Script
-              options:
-                - name: run
-                  description: "npm: run a package.json script"
-                  alias: npm-run
-                  run: npm run {script}
-        - name: list scripts
-          description: "npm: list package.json scripts and their commands"
-          alias: npm-scripts
-          run: jq -r '.scripts | to_entries[] | "\(.key) = \(.value)"' package.json
+      name: Script
+      capture:
+        key: script
+        command: jq -r '.scripts | keys[]' package.json
+      next:
+        name: Script
+        options:
+          - name: run
+            description: "npm: run a package.json script"
+            alias: npm-run
+            run: npm run {script}
   - name: vd (VisiData)
-    description: "vd: open a data file in VisiData"
+    description: "vd: open a data file from the current dir in VisiData"
     next:
-      name: Source
-      options:
-        - name: here (cwd)
-          description: "vd: open a data file from the current dir"
-          next:
-            name: Depth
-            capture:
-              key: depth
-              input: true
-              placeholder: max depth
-              default: "1"
-              validate: \d+
-            next:
-              name: File
-              capture:
-                key: file
-                command: find . -maxdepth {depth} -mindepth 1 -type f \( -iname '*.csv' -o -iname '*.tsv' -o -iname '*.json' -o -iname '*.parquet' -o -iname '*.xlsx' \) 2>/dev/null | awk -F/ '{print $NF"\t"$0}' | sort
-              next:
-                name: File
-                options:
-                  - name: open
-                    description: "vd: open a data file from the current dir"
-                    alias: vd-here
-                    run: vd {file}
-        - name: path (search)
-          description: "vd: open a data file from a path you search"
-          next:
-            name: Search path
-            capture:
-              key: search_path
-              input: true
-              placeholder: search path (e.g. ~ or ~/data)
-              default: "~"
-            next:
-              name: Depth
-              capture:
-                key: depth
-                input: true
-                placeholder: max depth
-                default: "2"
-                validate: \d+
-              next:
-                name: File
-                capture:
-                  key: file
-                  command: find "$(eval echo {search_path})" -maxdepth {depth} -mindepth 1 -type f \( -iname '*.csv' -o -iname '*.tsv' -o -iname '*.json' -o -iname '*.parquet' -o -iname '*.xlsx' \) 2>/dev/null | awk -F/ '{print $NF"\t"$0}' | sort
-                next:
-                  name: File
-                  options:
-                    - name: open
-                      description: "vd: open a data file from a path you search"
-                      alias: vd-search
-                      run: vd {file}
+      name: Depth
+      capture:
+        key: depth
+        input: true
+        placeholder: max depth
+        default: "1"
+        validate: \d+
+      next:
+        name: File
+        capture:
+          key: file
+          command: find . -maxdepth {depth} -mindepth 1 -type f \( -iname '*.csv' -o -iname '*.tsv' -o -iname '*.json' -o -iname '*.parquet' -o -iname '*.xlsx' \) 2>/dev/null | awk -F/ '{print $NF"\t"$0}' | sort
+        next:
+          name: File
+          options:
+            - name: open
+              description: "vd: open a data file from the current dir"
+              alias: vd-here
+              run: vd {file}
   - name: herdr
     description: "herdr: sessions and workspaces"
     next:

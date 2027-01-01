@@ -96,7 +96,7 @@ machine has its own).
 | `hub a systems-fix` | **Fix.** Does whatever the check says is missing: stows, runs steps, re-clones a deleted vault, enables or restarts units |
 | `hub a setup` | Choose again: a profile, or `keep`, each with a **preview** |
 | systems › components | Pick one: **check** it, **add** it, **remove** it, or **reinstall** it (remove + add, a clean start) |
-| systems › remove all | Remove everything but the base (asks first; has a preview) |
+| `~/.config/hub/scripts/systems remove all` | Remove everything but the base (asks first; `-n` previews). Not in hub: `clean` covers starting over |
 | systems › clean | Remove **everything**, base too, for a fresh `./setup` (asks first; has a preview) |
 | systems › units | The units it enabled: status, logs, run now, restart |
 
