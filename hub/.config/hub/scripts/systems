@@ -5,6 +5,9 @@
                            systems.toml, or "keep"), then set it all up
   systems check [COMP...]  is everything chosen in place and running? exit 1 if not
   systems fix              set up whatever check says is missing
+  systems update           bump pinned github: tools (hub) to their latest release,
+                           upgrade the "latest" ones, fix (fish completions too),
+                           then offer to commit the bump
   systems add COMP...      add components and set them up
   systems remove COMP...   unstow them, stop their units, delete their downloaded
                            data (cloned folders are kept)
@@ -16,7 +19,7 @@
 
   For hub captures ("<display><TAB><value>"): components, profiles, units
 
-Add -n to setup, fix, add, remove, reinstall or clean to print what would happen instead.
+Add -n to setup, fix, update, add, remove, reinstall or clean to print what would happen instead.
 
 What a component is (packages to stow, setup steps, repos, units) lives in
 systems.toml at the top of the dotfiles. What this machine chose lives in
@@ -45,6 +48,8 @@ DOTFILES = Path(__file__).resolve().parents[4]  # <dotfiles>/hub/.config/hub/scr
 MANIFEST = DOTFILES / "systems.toml"
 CHOICE = HOME / ".config/systems/components"
 UNIT_DIR = HOME / ".config/systemd/user"
+MISE_CONFIG = DOTFILES / "mise/.config/mise/config.toml"
+WITH_TOKEN = 'GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"'  # hub's repo is private; see [tools]
 WRITTEN_DIRS = (".config/fish", ".config/systemd/user",".config/mise/conf.d", ".local/bin", ".local/share")
 STOW_IGNORED =("README", "LICENSE", "COPYING", ".gitignore", ".stow-local-ignore")
 DRY = False
@@ -541,6 +546,57 @@ def cmd_fix():
     return apply(chosen())
 
 
+def newer(a, b):
+    """Is version a newer than b? Numeric parts compared as numbers."""
+    key = lambda v: [int(p) if p.isdigit() else p for p in re.split(r"[.-]", v)]
+    try:
+        return key(a) > key(b)
+    except TypeError:
+        return a != b
+
+
+def cmd_update():
+    """Bump every github: tool pinned to a version (hub) to its latest release,
+    install it, upgrade the "latest" tools, run fix (which regenerates the fish
+    completions from the new versions), and offer to commit the bump. gh finds a
+    release mise still hides (its minimum_release_age), private or not."""
+    text = MISE_CONFIG.read_text()
+    bumps = {}
+    for tool, pin in tomllib.loads(text).get("tools", {}).items():
+        if not tool.startswith("github:") or pin == "latest":
+            continue
+        repo = tool.removeprefix("github:")
+        r = subprocess.run(["gh", "release", "view", "-R", repo, "--json", "tagName", "-q", ".tagName"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            print(f"{RED}✗ {tool}: no release found ({r.stderr.strip()}){OFF}")
+            continue
+        latest = r.stdout.strip().removeprefix("v")
+        if newer(latest, pin):
+            print(f"{GREEN}↑ {tool}  {pin} → {latest}{OFF}")
+            bumps[tool] = latest
+            text = re.sub(rf'^("{re.escape(tool)}"\s*=\s*)"{re.escape(pin)}"', rf'\g<1>"{latest}"', text, count=1, flags=re.M)
+        else:
+            print(f"{DIM}✓ {tool}  {pin} is the latest{OFF}")
+    if bumps and not DRY:
+        MISE_CONFIG.write_text(text)
+    ok = sh(f"{WITH_TOKEN} mise install") and sh(f"{WITH_TOKEN} mise upgrade")
+    print()
+    rc = apply(chosen()) or (0 if ok else 1)
+    if not bumps or DRY:
+        return rc
+    config = str(MISE_CONFIG.relative_to(DOTFILES))
+    subprocess.run(["git", "-C", str(DOTFILES), "--no-pager", "diff", "--", config])
+    names = ", ".join(t.removeprefix("github:").split("/")[-1] for t in bumps)
+    message = f"Update {names} version"
+    if sys.stdin.isatty() and input(f'Commit it as "{message}"? [Y/n] ').strip().lower() in ("", "y"):
+        subprocess.run(["git", "-C", str(DOTFILES), "commit", "-m", message, "--", config])
+        print("Other machines: git pull, then hub a systems-fix")
+    else:
+        print(f"Not committed: {config}")
+    return rc
+
+
 def cmd_add(*names):
     if not names:
         sys.exit("usage: systems add COMP...")
@@ -646,7 +702,7 @@ def cmd_logs(name):
 
 
 COMMANDS = {
-    "setup": cmd_setup, "check": cmd_check, "fix": cmd_fix, "add": cmd_add, "remove": cmd_remove,
+    "setup": cmd_setup, "check": cmd_check, "fix": cmd_fix, "update": cmd_update, "add": cmd_add, "remove": cmd_remove,
     "reinstall": cmd_reinstall, "clean": cmd_clean,
     "components": cmd_components, "profiles": cmd_profiles, "units": cmd_units,
     "run": cmd_run, "logs": cmd_logs,

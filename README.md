@@ -33,7 +33,7 @@ hub is installed, the same script runs from hub.
 
 | Component | What it sets up |
 |---|---|
-| `mise`, `gh-auth`, `tools`, `hub` | **Always included, in this order.** gh from mise, then `gh auth login`, then every mise tool, then hub. hub's repo is private, so mise needs the gh login (setup hands it gh's token). After bumping hub's version, install it with `hub a systems-fix`: a plain `mise install` has no token |
+| `mise`, `gh-auth`, `tools`, `hub` | **Always included, in this order.** gh from mise, then `gh auth login`, then every mise tool, then hub. hub's repo is private, so mise needs the gh login (setup hands it gh's token). To move to a new hub release, run `hub a systems-update` (below); it hands mise the token |
 | `fish` | fish config, fisher (installs itself if missing), the plugins in `fish_plugins` (pure), and fish as your login shell (`chsh`, asks your password) so new terminals load this config |
 | `nvim`, `nvim-octo`, `tmux`, `herdr`, `ghostty`, `visidata` | that package's config |
 | `notes` | the `nvn` notes editor (`nvim-notes`); pulled in by the vault components |
@@ -94,6 +94,7 @@ machine has its own).
 |---|---|
 | `hub a systems` | **Check.** One line per component: ✓, or ✗ and what's wrong (not stowed, step not done, repo not cloned, unit off or failing, a vault whose sync is stuck). Changes nothing |
 | `hub a systems-fix` | **Fix.** Does whatever the check says is missing: stows, runs steps, re-clones a deleted vault, enables or restarts units |
+| `hub a systems-update` | **Update.** Bumps every `github:` tool pinned in the mise config (hub) to its latest release, found with gh (mise hides releases under a day old), installs it and upgrades every `"latest"` tool, all with gh's token; runs fix, which regenerates the fish completions (hub, mise, sesh) from the new versions; then shows the diff and offers to commit it. Other machines: `git pull`, then `hub a systems-fix`. `-n` previews |
 | `hub a setup` | Choose again: a profile, or `keep`, each with a **preview** |
 | systems › components | Pick one: **check** it, **add** it, **remove** it, or **reinstall** it (remove + add, a clean start) |
 | `~/.config/hub/scripts/systems remove all` | Remove everything but the base (asks first; `-n` previews). Not in hub: `clean` covers starting over |

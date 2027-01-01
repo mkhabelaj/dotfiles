@@ -13,6 +13,10 @@ options:
           description: "systems: fix whatever check says is missing"
           alias: systems-fix
           run: ~/.config/hub/scripts/systems fix
+        - name: update
+          description: "systems: bump hub, upgrade every mise tool, fix (completions too), offer a commit"
+          alias: systems-update
+          run: ~/.config/hub/scripts/systems update
         - name: setup
           description: "systems: choose a profile and set it up"
           next:

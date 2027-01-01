@@ -90,6 +90,9 @@ steps = [
   # New terminals start the login shell; distros default to bash, which never
   # loads this config (no mise tools, no fzf keys). chsh asks for your password.
   # Compared by name: /bin/fish and /usr/bin/fish are the same on merged-/usr systems.
+  # Regenerated when they drift from what the installed tools print, so
+  # `systems update` (and fix) refresh them after an upgrade.
+  { name = "fish completions (hub, mise, sesh)", check = "for t in hub mise sesh; do $t completion fish | cmp -s - ~/.config/fish/completions/$t.fish || exit 1; done", run = "mkdir -p ~/.config/fish/completions && for t in hub mise sesh; do $t completion fish > ~/.config/fish/completions/$t.fish; done" },
   { name = "fish is your login shell", check = 'test "$(basename "$(getent passwd "$USER" | cut -d: -f7)")" = fish', run = 'chsh -s "$(command -v fish)"' },
 ]
 
