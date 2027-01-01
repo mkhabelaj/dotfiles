@@ -5,11 +5,11 @@ options:
       name: systems
       options:
         - name: check all
-          description: is everything this machine chose in place and running?
+          description: "systems: check everything this machine chose is in place and running"
           alias: systems
           run: ~/.config/hub/scripts/systems check
         - name: fix all
-          description: set up whatever check says is missing
+          description: "systems: fix whatever check says is missing"
           alias: systems-fix
           run: ~/.config/hub/scripts/systems fix
         - name: setup
@@ -22,10 +22,11 @@ options:
               name: Setup
               options:
                 - name: preview
-                  description: print what setup would do
+                  description: "systems: preview what setting up a profile would do"
+                  alias: setup-preview
                   run: ~/.config/hub/scripts/systems setup {profile} -n
                 - name: set up
-                  description: save this choice and set it all up
+                  description: "systems: set up a profile and save it as this machine's choice"
                   alias: setup
                   run: ~/.config/hub/scripts/systems setup {profile}
         - name: components
@@ -38,36 +39,44 @@ options:
               name: Component
               options:
                 - name: check
-                  description: check it and what it needs
+                  description: "systems: check one component and what it needs"
+                  alias: systems-component-check
                   run: ~/.config/hub/scripts/systems check {component}
                 - name: add
-                  description: add it to this machine and set it up
+                  description: "systems: add a component to this machine and set it up"
+                  alias: systems-component-add
                   run: ~/.config/hub/scripts/systems add {component}
                 - name: remove
-                  description: unstow it, stop its units, delete its downloaded data (clones kept)
+                  description: "systems: remove a component (unstow, stop units, delete data; clones kept)"
+                  alias: systems-component-remove
                   run: ~/.config/hub/scripts/systems remove {component}
                 - name: reinstall
-                  description: remove it (data too), then add it back clean
+                  description: "systems: reinstall a component clean, data included"
+                  alias: systems-component-reinstall
                   run: ~/.config/hub/scripts/systems reinstall {component}
         - name: remove all
           next:
             name: remove all
             options:
               - name: preview
-                description: print what remove all would do
+                description: "systems: preview removing everything but the base"
+                alias: systems-remove-all-preview
                 run: ~/.config/hub/scripts/systems remove all -n
               - name: remove all
-                description: remove everything but the base, data included (asks first)
+                description: "systems: remove everything but the base, data included (asks first)"
+                alias: systems-remove-all
                 run: ~/.config/hub/scripts/systems remove all
         - name: clean
           next:
             name: clean
             options:
               - name: preview
-                description: print what clean would do
+                description: "systems: preview wiping this machine, base included"
+                alias: systems-clean-preview
                 run: ~/.config/hub/scripts/systems clean -n
               - name: clean
-                description: everything off this machine, base too (asks first); then ./setup
+                description: "systems: wipe everything off this machine, base too (asks first); then ./setup"
+                alias: systems-clean
                 run: ~/.config/hub/scripts/systems clean
         - name: units
           next:
@@ -79,16 +88,20 @@ options:
               name: Unit
               options:
                 - name: status
-                  description: systemctl status
+                  description: "systems: show a unit's status"
+                  alias: systems-unit-status
                   run: systemctl --user status {unit}
                 - name: logs
-                  description: journal of the unit (a timer shows its service's)
+                  description: "systems: show a unit's logs (a timer shows its service's)"
+                  alias: systems-unit-logs
                   run: ~/.config/hub/scripts/systems logs {unit}
                 - name: run now
-                  description: run its job now and report (a timer runs its service)
+                  description: "systems: run a unit's job now and report (a timer runs its service)"
+                  alias: systems-unit-run
                   run: ~/.config/hub/scripts/systems run {unit}
                 - name: restart
-                  description: systemctl restart
+                  description: "systems: restart a unit"
+                  alias: systems-unit-restart
                   run: systemctl --user restart {unit}
   - name: review
     next:
@@ -149,7 +162,8 @@ options:
               name: Clone into
               options:
                 - name: here (current dir)
-                  description: gh clone repo into current directory
+                  description: "gh: clone a repo into the current dir"
+                  alias: gh-clone
                   run: gh repo clone {repo}
                 - name: search for a directory
                   next:
@@ -176,20 +190,24 @@ options:
                           name: Clone
                           options:
                             - name: clone
-                              description: gh clone repo into chosen directory
+                              description: "gh: clone a repo into a directory you search for"
+                              alias: gh-clone-to
                               run: cd {dir} && gh repo clone {repo}
   - name: git
     next:
       name: git
       options:
         - name: status
-          description: git status — working tree state
+          description: "git: show working tree status"
+          alias: git-status
           run: git status
         - name: log (last 20)
-          description: git log — last 20 commits oneline
+          description: "git: show the last 20 commits"
+          alias: git-log
           run: git log --oneline -20
         - name: diff
-          description: git diff — unstaged changes
+          description: "git: show unstaged changes"
+          alias: git-diff
           run: git diff
         - name: add
           next:
@@ -205,13 +223,16 @@ options:
                     name: File
                     options:
                       - name: add
-                        description: git add selected file
+                        description: "git: stage one changed file"
+                        alias: git-add
                         run: git add {file}
               - name: all changes
-                description: git add all changes (-A)
+                description: "git: stage all changes"
+                alias: git-add-all
                 run: git add -A
               - name: patch (interactive)
-                description: git add patch interactively (-p)
+                description: "git: stage changes hunk by hunk"
+                alias: git-add-patch
                 run: git add -p
               - name: by pattern
                 next:
@@ -224,7 +245,8 @@ options:
                     name: Pattern
                     options:
                       - name: add
-                        description: git add files by glob pattern
+                        description: "git: stage files matching a glob"
+                        alias: git-add-pattern
                         run: git add {pattern}
         - name: commit
           next:
@@ -237,13 +259,16 @@ options:
               name: Message
               options:
                 - name: commit
-                  description: git commit staged with message
+                  description: "git: commit staged changes with a message"
+                  alias: git-commit
                   run: git commit -m "{message}"
         - name: pull
-          description: git pull from remote
+          description: "git: pull from the remote"
+          alias: git-pull
           run: git pull
         - name: push
-          description: git push to remote
+          description: "git: push to the remote"
+          alias: git-push
           run: git push
         - name: branch
           next:
@@ -260,7 +285,8 @@ options:
                     name: Name
                     options:
                       - name: create
-                        description: git create and switch to new branch
+                        description: "git: create a branch and switch to it"
+                        alias: git-branch-new
                         run: git switch -c {name}
               - name: switch / merge
                 next:
@@ -272,10 +298,12 @@ options:
                     name: Branch
                     options:
                       - name: switch
-                        description: git switch to selected branch
+                        description: "git: switch to a branch"
+                        alias: git-switch
                         run: git switch {branch}
                       - name: merge
-                        description: git merge selected branch
+                        description: "git: merge a branch into the current one"
+                        alias: git-merge
                         run: git merge {branch}
                       - name: cherry-pick a commit
                         next:
@@ -287,7 +315,8 @@ options:
                             name: Commit
                             options:
                               - name: cherry-pick
-                                description: git cherry-pick selected commit
+                                description: "git: cherry-pick a commit from another branch"
+                                alias: git-cherry-pick
                                 run: git cherry-pick {commit}
               - name: delete
                 next:
@@ -299,7 +328,8 @@ options:
                     name: Branch
                     options:
                       - name: delete
-                        description: git branch force-delete (-D)
+                        description: "git: force-delete a branch"
+                        alias: git-branch-delete
                         run: git branch -D {branch}
         - name: stash pop
           next:
@@ -311,7 +341,8 @@ options:
               name: Stash
               options:
                 - name: pop
-                  description: git stash pop selected
+                  description: "git: pop a stash"
+                  alias: git-stash-pop
                   run: git stash pop {stash}
         - name: revert commit
           next:
@@ -323,7 +354,8 @@ options:
               name: Commit
               options:
                 - name: revert
-                  description: git revert selected commit
+                  description: "git: undo a commit with a new revert commit"
+                  alias: git-revert
                   run: git revert --no-edit {commit}
   - name: docker
     next:
@@ -334,13 +366,16 @@ options:
             name: containers
             options:
               - name: ps (running)
-                description: docker ps — running containers
+                description: "docker: list running containers"
+                alias: docker-ps
                 run: docker ps
               - name: ps -a (all)
-                description: docker ps -a — all containers
+                description: "docker: list all containers, stopped too"
+                alias: docker-ps-all
                 run: docker ps -a
               - name: stats
-                description: docker stats — live resource usage
+                description: "docker: live resource usage of containers"
+                alias: docker-stats
                 run: docker stats
               - name: pick a container
                 next:
@@ -352,44 +387,56 @@ options:
                     name: Container
                     options:
                       - name: logs (tail 100)
-                        description: docker logs — tail 100 lines
+                        description: "docker: show a container's last 100 log lines"
+                        alias: docker-logs
                         run: docker logs --tail 100 {container}
                       - name: logs (follow)
-                        description: docker logs -f — follow container
+                        description: "docker: follow a container's logs"
+                        alias: docker-logs-follow
                         run: docker logs -f --tail 100 {container}
                       - name: shell (sh)
-                        description: docker exec sh shell in container
+                        description: "docker: open a sh shell in a container"
+                        alias: docker-sh
                         run: docker exec -it {container} sh
                       - name: shell (bash)
-                        description: docker exec bash shell in container
+                        description: "docker: open a bash shell in a container"
+                        alias: docker-bash
                         run: docker exec -it {container} bash
                       - name: shell (ash)
-                        description: docker exec ash shell in container
+                        description: "docker: open an ash shell in a container"
+                        alias: docker-ash
                         run: docker exec -it {container} ash
                       - name: stop
-                        description: docker stop container
+                        description: "docker: stop a container"
+                        alias: docker-stop
                         run: docker stop {container}
                       - name: restart
-                        description: docker restart container
+                        description: "docker: restart a container"
+                        alias: docker-restart
                         run: docker restart {container}
                       - name: rm
-                        description: docker rm remove container
+                        description: "docker: remove a container"
+                        alias: docker-rm
                         run: docker rm {container}
                       - name: inspect
-                        description: docker inspect container
+                        description: "docker: inspect a container"
+                        alias: docker-inspect
                         run: docker inspect {container}
                       - name: port mappings
-                        description: docker port — container port mappings
+                        description: "docker: show a container's port mappings"
+                        alias: docker-ports
                         run: docker port {container}
                       - name: env vars
-                        description: docker inspect container env vars
+                        description: "docker: show a container's env vars"
+                        alias: docker-env
                         run: docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' {container}
         - name: images
           next:
             name: images
             options:
               - name: list
-                description: docker images — list local images
+                description: "docker: list local images"
+                alias: docker-images
                 run: docker images
               - name: pull
                 next:
@@ -402,7 +449,8 @@ options:
                     name: Image ref
                     options:
                       - name: pull
-                        description: docker pull image by reference
+                        description: "docker: pull an image"
+                        alias: docker-pull
                         run: docker pull {image_ref}
               - name: build
                 next:
@@ -416,7 +464,8 @@ options:
                     name: Build dir
                     options:
                       - name: build
-                        description: docker build image from directory
+                        description: "docker: build an image from a directory"
+                        alias: docker-build
                         run: docker build {build_dir}
               - name: pick an image
                 next:
@@ -428,10 +477,12 @@ options:
                     name: Image
                     options:
                       - name: history
-                        description: docker image history — layers
+                        description: "docker: show an image's layers"
+                        alias: docker-image-history
                         run: docker image history {image}
                       - name: rm
-                        description: docker rmi remove image
+                        description: "docker: remove an image"
+                        alias: docker-image-rm
                         run: docker rmi {image}
         - name: compose
           next:
@@ -445,25 +496,32 @@ options:
               name: compose
               options:
                 - name: up -d
-                  description: docker compose up -d all services
+                  description: "docker compose: start all services in the background"
+                  alias: docker-compose-up
                   run: cd {project_dir} && docker compose up -d
                 - name: down
-                  description: docker compose down all services
+                  description: "docker compose: stop and remove all services"
+                  alias: docker-compose-down
                   run: cd {project_dir} && docker compose down
                 - name: down -v (remove volumes)
-                  description: docker compose down -v remove volumes
+                  description: "docker compose: stop all services and delete their volumes"
+                  alias: docker-compose-down-volumes
                   run: cd {project_dir} && docker compose down -v
                 - name: ps (all services)
-                  description: docker compose ps list services
+                  description: "docker compose: list services"
+                  alias: docker-compose-ps
                   run: cd {project_dir} && docker compose ps
                 - name: build
-                  description: docker compose build services
+                  description: "docker compose: build services"
+                  alias: docker-compose-build
                   run: cd {project_dir} && docker compose build
                 - name: logs (tail, all services)
-                  description: docker compose logs tail all services
+                  description: "docker compose: show the last 100 log lines of all services"
+                  alias: docker-compose-logs
                   run: cd {project_dir} && docker compose logs --tail 100
                 - name: pull (all images)
-                  description: docker compose pull all images
+                  description: "docker compose: pull all images"
+                  alias: docker-compose-pull
                   run: cd {project_dir} && docker compose pull
                 - name: pick a service
                   next:
@@ -475,26 +533,32 @@ options:
                       name: Service
                       options:
                         - name: logs (tail)
-                          description: docker compose logs tail one service
+                          description: "docker compose: show one service's last 100 log lines"
+                          alias: docker-compose-service-logs
                           run: cd {project_dir} && docker compose logs --tail 100 {service}
                         - name: logs (follow)
-                          description: docker compose logs -f follow one service
+                          description: "docker compose: follow one service's logs"
+                          alias: docker-compose-service-logs-follow
                           run: cd {project_dir} && docker compose logs -f --tail 100 {service}
                         - name: restart
-                          description: docker compose restart one service
+                          description: "docker compose: restart one service"
+                          alias: docker-compose-service-restart
                           run: cd {project_dir} && docker compose restart {service}
                         - name: stop
-                          description: docker compose stop one service
+                          description: "docker compose: stop one service"
+                          alias: docker-compose-service-stop
                           run: cd {project_dir} && docker compose stop {service}
                         - name: up -d
-                          description: docker compose up -d one service
+                          description: "docker compose: start one service in the background"
+                          alias: docker-compose-service-up
                           run: cd {project_dir} && docker compose up -d {service}
         - name: volumes
           next:
             name: volumes
             options:
               - name: list
-                description: docker volume ls — list volumes
+                description: "docker: list volumes"
+                alias: docker-volumes
                 run: docker volume ls
               - name: pick a volume
                 next:
@@ -506,17 +570,20 @@ options:
                     name: Volume
                     options:
                       - name: inspect
-                        description: docker volume inspect selected
+                        description: "docker: inspect a volume"
+                        alias: docker-volume-inspect
                         run: docker volume inspect {volume}
                       - name: rm
-                        description: docker volume rm remove selected
+                        description: "docker: remove a volume"
+                        alias: docker-volume-rm
                         run: docker volume rm {volume}
         - name: networks
           next:
             name: networks
             options:
               - name: list
-                description: docker network ls — list networks
+                description: "docker: list networks"
+                alias: docker-networks
                 run: docker network ls
               - name: inspect
                 next:
@@ -528,20 +595,24 @@ options:
                     name: Network
                     options:
                       - name: inspect
-                        description: docker network inspect selected
+                        description: "docker: inspect a network"
+                        alias: docker-network-inspect
                         run: docker network inspect {network}
         - name: system
           next:
             name: system
             options:
               - name: df (disk usage)
-                description: docker system df — disk usage
+                description: "docker: show disk usage"
+                alias: docker-df
                 run: docker system df
               - name: info
-                description: docker info — system details
+                description: "docker: show system info"
+                alias: docker-info
                 run: docker info
               - name: version
-                description: docker version
+                description: "docker: show client and server versions"
+                alias: docker-version
                 run: docker version
               - name: login
                 next:
@@ -555,36 +626,43 @@ options:
                     name: Registry
                     options:
                       - name: login
-                        description: docker login to registry
+                        description: "docker: log in to a registry"
+                        alias: docker-login
                         run: docker login {registry}
               - name: logout
-                description: docker logout of registry
+                description: "docker: log out of the default registry"
+                alias: docker-logout
                 run: docker logout
               - name: prune
                 next:
                   name: prune
                   options:
                     - name: images
-                      description: docker image prune unused
+                      description: "docker: delete dangling images"
+                      alias: docker-prune-images
                       run: docker image prune -f
                     - name: containers
-                      description: docker container prune stopped
+                      description: "docker: delete stopped containers"
+                      alias: docker-prune-containers
                       run: docker container prune -f
                     - name: networks
-                      description: docker network prune unused
+                      description: "docker: delete unused networks"
+                      alias: docker-prune-networks
                       run: docker network prune -f
                     - name: volumes
-                      description: docker volume prune unused
+                      description: "docker: delete unused anonymous volumes"
+                      alias: docker-prune-volumes
                       run: docker volume prune -f
                     - name: system -af (everything)
-                      description: docker system prune -af everything
+                      description: "docker: delete everything unused (images, containers, networks, cache)"
+                      alias: docker-prune-all
                       run: docker system prune -af
   - name: kubectl
     next:
       name: kubectl
       options:
         - name: current context
-          description: work in the current context
+          description: "kubectl: work in the current context"
           next:
             name: Context
             capture:
@@ -596,10 +674,12 @@ options:
             name: context
             options:
               - name: current
-                description: kubectl current context
+                description: "kubectl: show the current context"
+                alias: kubectl-context
                 run: kubectl config current-context
               - name: list all
-                description: kubectl list all contexts
+                description: "kubectl: list all contexts"
+                alias: kubectl-contexts
                 run: kubectl config get-contexts
               - name: pick one
                 next:
@@ -611,10 +691,11 @@ options:
                     name: Context
                     options:
                       - name: switch to it
-                        description: kubectl switch context (use-context)
+                        description: "kubectl: switch to a context"
+                        alias: kubectl-context-switch
                         run: kubectl config use-context {context}
                       - name: work in it
-                        description: act in this context without switching (--context)
+                        description: "kubectl: work in a context without switching to it"
                         use: k8s
   - name: npm (cwd)
     next:
@@ -630,10 +711,12 @@ options:
               name: Script
               options:
                 - name: run
-                  description: npm run selected script
+                  description: "npm: run a package.json script"
+                  alias: npm-run
                   run: npm run {script}
         - name: list scripts
-          description: npm list package.json scripts (jq)
+          description: "npm: list package.json scripts and their commands"
+          alias: npm-scripts
           run: jq -r '.scripts | to_entries[] | "\(.key) = \(.value)"' package.json
   - name: vd (VisiData)
     next:
@@ -657,7 +740,8 @@ options:
                 name: File
                 options:
                   - name: open
-                    description: vd open data file from current dir
+                    description: "vd: open a data file from the current dir"
+                    alias: vd-here
                     run: vd {file}
         - name: path (search)
           next:
@@ -684,7 +768,8 @@ options:
                   name: File
                   options:
                     - name: open
-                      description: vd open data file from search path
+                      description: "vd: open a data file from a path you search"
+                      alias: vd-search
                       run: vd {file}
   - name: herdr
     next:
@@ -701,7 +786,8 @@ options:
               name: Name
               options:
                 - name: create
-                  description: herdr create new session
+                  description: "herdr: create a new session"
+                  alias: herdr-new
                   run: herdr --session {name}
         - name: sessions
           next:
@@ -713,7 +799,8 @@ options:
               name: Session
               options:
                 - name: attach
-                  description: herdr attach to session
+                  description: "herdr: attach to a session"
+                  alias: herdr-attach
                   run: herdr session attach {session}
                 - name: workspaces
                   next:
@@ -730,7 +817,8 @@ options:
                             name: Where
                             options:
                               - name: here (current dir)
-                                description: herdr new workspace in current dir
+                                description: "herdr: new workspace in the current dir"
+                                alias: herdr-workspace-new
                                 run: herdr --session {session} workspace create --label "{label}" --cwd "$PWD" --focus
                               - name: search
                                 next:
@@ -757,7 +845,8 @@ options:
                                         name: Dir
                                         options:
                                           - name: create
-                                            description: herdr new workspace in chosen dir
+                                            description: "herdr: new workspace in a directory you search for"
+                                            alias: herdr-workspace-new-in
                                             run: herdr --session {session} workspace create --label "{label}" --cwd {dir} --focus
                       - name: open
                         next:
@@ -769,7 +858,8 @@ options:
                             name: Ws
                             options:
                               - name: jump (focus)
-                                description: herdr focus workspace (jump)
+                                description: "herdr: focus a workspace"
+                                alias: herdr-workspace-focus
                                 run: herdr --session {session} workspace focus {ws}
                               - name: rename
                                 next:
@@ -782,14 +872,18 @@ options:
                                     name: Label
                                     options:
                                       - name: rename
-                                        description: herdr rename workspace
+                                        description: "herdr: rename a workspace"
+                                        alias: herdr-workspace-rename
                                         run: herdr --session {session} workspace rename {ws} "{label}"
                               - name: delete
-                                description: herdr close workspace
+                                description: "herdr: close a workspace"
+                                alias: herdr-workspace-close
                                 run: herdr --session {session} workspace close {ws}
                 - name: stop
-                  description: herdr stop session
+                  description: "herdr: stop a session"
+                  alias: herdr-stop
                   run: herdr session stop {session}
                 - name: delete
-                  description: herdr delete session
+                  description: "herdr: delete a session"
+                  alias: herdr-delete
                   run: herdr session delete {session}

@@ -10,16 +10,16 @@ options:
         name: Ns
         options:
           - name: pods
-            description: kubectl get pods in namespace
+            description: "kubectl: list pods in a namespace"
             run: kubectl --context {context} get pods -n {ns}
           - name: deployments
-            description: kubectl get deployments in namespace
+            description: "kubectl: list deployments in a namespace"
             run: kubectl --context {context} get deployments -n {ns}
           - name: services
-            description: kubectl get services in namespace
+            description: "kubectl: list services in a namespace"
             run: kubectl --context {context} get services -n {ns}
           - name: events
-            description: kubectl get events by time
+            description: "kubectl: show a namespace's events, oldest first"
             run: kubectl --context {context} get events -n {ns} --sort-by=.lastTimestamp
           - name: pick a pod
             next:
@@ -31,28 +31,28 @@ options:
                 name: Pod
                 options:
                   - name: describe
-                    description: kubectl describe pod
+                    description: "kubectl: describe a pod"
                     run: kubectl --context {context} describe pod -n {ns} {pod}
                   - name: logs (tail 100)
-                    description: kubectl logs pod tail 100
+                    description: "kubectl: show a pod's last 100 log lines"
                     run: kubectl --context {context} logs --tail 100 -n {ns} {pod}
                   - name: logs (follow)
-                    description: kubectl logs -f pod follow
+                    description: "kubectl: follow a pod's logs"
                     run: kubectl --context {context} logs -f --tail 100 -n {ns} {pod}
                   - name: shell (sh)
-                    description: kubectl exec sh shell in pod
+                    description: "kubectl: open a sh shell in a pod"
                     run: kubectl --context {context} exec -it -n {ns} {pod} -- sh
                   - name: shell (bash)
-                    description: kubectl exec bash shell in pod
+                    description: "kubectl: open a bash shell in a pod"
                     run: kubectl --context {context} exec -it -n {ns} {pod} -- bash
                   - name: shell (ash)
-                    description: kubectl exec ash shell in pod
+                    description: "kubectl: open an ash shell in a pod"
                     run: kubectl --context {context} exec -it -n {ns} {pod} -- ash
                   - name: shell (zsh)
-                    description: kubectl exec zsh shell in pod
+                    description: "kubectl: open a zsh shell in a pod"
                     run: kubectl --context {context} exec -it -n {ns} {pod} -- zsh
                   - name: env vars
-                    description: kubectl exec pod print env vars
+                    description: "kubectl: show a pod's env vars"
                     run: kubectl --context {context} exec -n {ns} {pod} -- env
                   - name: port forward
                     next:
@@ -65,10 +65,10 @@ options:
                         name: Ports
                         options:
                           - name: forward
-                            description: kubectl port-forward to pod
+                            description: "kubectl: forward local ports to a pod"
                             run: kubectl --context {context} port-forward -n {ns} {pod} {ports}
                   - name: delete
-                    description: kubectl delete pod
+                    description: "kubectl: delete a pod"
                     run: kubectl --context {context} delete pod -n {ns} {pod}
           - name: pick a deployment
             next:
@@ -80,7 +80,7 @@ options:
                 name: Deployment
                 options:
                   - name: describe
-                    description: kubectl describe deployment
+                    description: "kubectl: describe a deployment"
                     run: kubectl --context {context} describe deployment -n {ns} {deployment}
                   - name: scale
                     next:
@@ -94,16 +94,16 @@ options:
                         name: Replicas
                         options:
                           - name: scale
-                            description: kubectl scale deployment replicas
+                            description: "kubectl: scale a deployment's replicas"
                             run: kubectl --context {context} scale deployment -n {ns} {deployment} --replicas={replicas}
                   - name: rollout status
-                    description: kubectl rollout status deployment
+                    description: "kubectl: watch a deployment's rollout"
                     run: kubectl --context {context} rollout status deployment -n {ns} {deployment}
                   - name: rollout history
-                    description: kubectl rollout history deployment
+                    description: "kubectl: show a deployment's rollout history"
                     run: kubectl --context {context} rollout history deployment -n {ns} {deployment}
                   - name: rollout undo
-                    description: kubectl rollout undo deployment
+                    description: "kubectl: roll a deployment back to its previous version"
                     run: kubectl --context {context} rollout undo deployment -n {ns} {deployment}
           - name: pick a service
             next:
@@ -115,17 +115,17 @@ options:
                 name: Service
                 options:
                   - name: describe
-                    description: kubectl describe service
+                    description: "kubectl: describe a service"
                     run: kubectl --context {context} describe service -n {ns} {service}
   - name: nodes
     next:
       name: nodes
       options:
         - name: list
-          description: kubectl get nodes (wide)
+          description: "kubectl: list nodes"
           run: kubectl --context {context} get nodes -o wide
         - name: top
-          description: kubectl top nodes resource usage
+          description: "kubectl: resource usage of nodes"
           run: kubectl --context {context} top nodes
         - name: describe
           next:
@@ -137,5 +137,5 @@ options:
               name: Node
               options:
                 - name: describe
-                  description: kubectl describe node
+                  description: "kubectl: describe a node"
                   run: kubectl --context {context} describe node {node}
